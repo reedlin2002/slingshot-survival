@@ -1,9 +1,11 @@
 import { CONFIG } from '../config.ts';
-import { emit } from './combat.ts';
+import { emit, removeDead, settleBlasts } from './combat.ts';
 import { direct, newDirector, openRoom } from './director.ts';
 import { enemiesAct, stepMove } from './enemies.ts';
+import { haltAll, slideEnemies } from './knock.ts';
+import { placeProps, rechargeProps } from './props.ts';
 import { seedRng } from './rng.ts';
-import { launch, stepShot } from './shot.ts';
+import { canTurn, launch, stepShot, turnShot } from './shot.ts';
 import type { GameState, Input, Phase } from './types.ts';
 import { drawOffer, noUpgrades } from './upgrades.ts';
 
@@ -29,6 +31,7 @@ export function createGame(seed: number): GameState {
       downSince: 0,
     })),
     enemies: [],
+    props: [],
     nextId: 1,
     shot: null,
     blasts: [],
@@ -69,6 +72,11 @@ export function applyInput(s: GameState, input: Input): boolean {
     launch(s, input.who, input.angle);
     return true;
   }
+  if (s.phase === 'shot') {
+    if (!canTurn(s) || input.who !== s.shot!.who || !Number.isFinite(input.angle)) return false;
+    turnShot(s, input.angle);
+    return true;
+  }
   if (s.phase === 'pick') {
     const id = s.offer[input.angle];
     if (!id) return false;
@@ -99,6 +107,10 @@ export function step(s: GameState): void {
       stepMove(s, ticks('move'));
       break;
   }
+  // 敵人行動時的爆炸也會把別隻炸飛
+  slideEnemies(s);
+  settleBlasts(s);
+  removeDead(s);
   if (--s.timer > 0) return;
   switch (s.phase) {
     case 'settle':
@@ -148,11 +160,13 @@ function startRoom(s: GameState, room: number): void {
     h.y = CONFIG.hero.startY;
   }
   emit(s, { t: 'room', room });
+  placeProps(s);
   openRoom(s);
   beginTurn(s, 0);
 }
 
 function beginTurn(s: GameState, who: number): void {
+  haltAll(s);
   s.turn = who;
   const hero = s.heroes[who]!;
   if (hero.status === 'ready') {
@@ -167,6 +181,7 @@ function beginTurn(s: GameState, who: number): void {
 function endRound(s: GameState): void {
   s.round++;
   s.totalRounds++;
+  rechargeProps(s);
   if (!s.doorOpen && s.round >= CONFIG.rooms[s.room - 1]!.doorAfter) {
     s.doorOpen = true;
     emit(s, { t: 'door' });

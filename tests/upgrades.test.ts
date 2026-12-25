@@ -25,9 +25,9 @@ function duel(id: UpgradeId, level: number): GameState {
 }
 
 describe('三選一', () => {
-  it('十種強化都在，過關後給 3 張不同的', () => {
+  it('規格的十種加上改版的兩種都在，過關後給 3 張不同的', () => {
     expect([...UPGRADE_IDS].sort()).toEqual(
-      ['armor', 'blast', 'bomb', 'power', 'rescue', 'skill', 'spark', 'speed', 'start', 'wall'].sort(),
+      ['armor', 'blast', 'bomb', 'knock', 'power', 'rescue', 'skill', 'spark', 'speed', 'start', 'turn', 'wall'].sort(),
     );
     const seen = new Set<UpgradeId>();
     for (let seed = 1; seed <= 60; seed++) {
@@ -36,7 +36,7 @@ describe('三選一', () => {
       expect(new Set(s.offer).size).toBe(3);
       s.offer.forEach((id) => seen.add(id));
     }
-    expect(seen.size).toBe(10);
+    expect(seen.size).toBe(12);
   });
 
   it('只能選牌面上的三張，選了就進下一間，可以重複拿', () => {
@@ -121,9 +121,9 @@ describe('十種強化', () => {
 
   it('每 5 連擊電最近 2 隻各 20', () => {
     const s = duel('spark', 1);
-    // 夾在牆和鉤手中間，至少撞 5 次
+    // 夾在牆和推不動的鉤手中間，至少撞 5 次
     place(s, 0, 18, 280);
-    addEnemy(s, 'zombie', 50, 280, 1e6);
+    addEnemy(s, 'grappler', 54, 280, 1e6);
     addEnemy(s, 'zombie', 100, 280, 1e6);
     addEnemy(s, 'zombie', 300, 280, 1e6);
     const { shot, log } = shoot(s, 0, 0);

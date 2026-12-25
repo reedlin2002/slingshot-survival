@@ -26,6 +26,11 @@ export function speedFactor(s: GameState): number {
   return 1 + CONFIG.upgrades.speed * s.upgrades.speed;
 }
 
+/** 撞飛傷害的倍率 */
+export function knockFactor(s: GameState): number {
+  return 1 + CONFIG.upgrades.knock * s.upgrades.knock;
+}
+
 export function skillFactor(s: GameState): number {
   return 1 + CONFIG.upgrades.skill * s.upgrades.skill;
 }

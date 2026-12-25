@@ -29,7 +29,10 @@ describe('輸入', () => {
     expect(s.phase).toBe('aim');
     expect(applyInput(s, { who: 0, angle: UP })).toBe(true);
     expect(s.phase).toBe('shot');
-    // 飛行中不收輸入
+    // 飛行中只收正在飛的人的急轉，而且次數用完就不收
+    expect(applyInput(s, { who: 1, angle: UP })).toBe(false);
+    expect(applyInput(s, { who: 0, angle: NaN })).toBe(false);
+    expect(applyInput(s, { who: 0, angle: UP })).toBe(true);
     expect(applyInput(s, { who: 0, angle: UP })).toBe(false);
   });
 
@@ -293,13 +296,14 @@ describe('門', () => {
     }
   });
 
-  it('門寬 90：偏到門外就只是撞牆', () => {
+  it('門寬 90：整個人要塞得進去，卡到門框就只是撞牆', () => {
+    expect(CONFIG.exit.w).toBe(90);
     const s = arena();
     tuck(s, 0);
     s.doorOpen = true;
-    place(s, 0, 180 + 46, 300);
+    place(s, 0, 180 + 45 - heroR + 1, 300);
     expect(shoot(s, 0, UP).shot.entered).toBe(false);
-    place(s, 0, 180 + 44, 300);
+    place(s, 0, 180 + 45 - heroR - 1, 300);
     expect(shoot(s, 0, UP).shot.entered).toBe(true);
   });
 

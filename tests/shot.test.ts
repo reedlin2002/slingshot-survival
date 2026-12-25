@@ -123,9 +123,9 @@ describe('連擊', () => {
   it('加成最多 +100%', () => {
     const s = arena();
     tuck(s, 0);
-    // 夾在牆和打不死的敵人中間來回撞，縫只有 5
+    // 夾在牆和推不動的鉤手中間來回撞，縫只有 5
     place(s, 0, 18, 280);
-    addEnemy(s, 'zombie', 50, 280, 1e9);
+    addEnemy(s, 'grappler', 54, 280, 1e9);
     const { shot, log } = shoot(s, 0, 0);
     const hits = log.filter((e) => e.t === 'hit').map((e) => e.damage);
     expect(shot.combo).toBeGreaterThan(21);

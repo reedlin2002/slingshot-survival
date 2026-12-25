@@ -1,5 +1,5 @@
 import { CONFIG } from '../config.ts';
-import { emit, healHero, isAlive, zapEnemy } from './combat.ts';
+import { emit, healHero, isAlive, pushEnemy, stunEnemy, zapEnemy } from './combat.ts';
 import { distance } from './math.ts';
 import type { Enemy, GameState, Hero, Shot } from './types.ts';
 import { skillFactor } from './upgrades.ts';
@@ -55,6 +55,45 @@ export function useSkill(s: GameState, mate: Hero): void {
   for (const e of targets) zapEnemy(s, e, damage * power, 'skill');
   if (mate.kind === 'nurse') {
     for (const h of s.heroes) if (h.status === 'ready') healHero(s, h, CONFIG.heroes.nurse.skill.heal * power);
+  }
+}
+
+/** 急轉的效果：每個角色不一樣，從他當下的位置出發 */
+export function useMove(s: GameState, shot: Shot, hero: Hero, angle: number): void {
+  const c = CONFIG.turn.moves;
+  const near = (radius: number) =>
+    s.enemies.filter((e) => isAlive(e) && distance(e.x, e.y, shot.x, shot.y) <= radius + e.radius);
+  const announce = (radius: number) =>
+    emit(s, { t: 'turnShot', who: hero.id, kind: hero.kind, x: shot.x, y: shot.y, angle, radius });
+  switch (hero.kind) {
+    case 'boxer':
+      announce(c.boxer.radius);
+      shot.nextHit = c.boxer.nextHit;
+      for (const e of near(c.boxer.radius)) {
+        const d = distance(e.x, e.y, shot.x, shot.y) || 1;
+        zapEnemy(s, e, c.boxer.damage, 'move');
+        pushEnemy(e, (e.x - shot.x) / d, (e.y - shot.y) / d, c.boxer.push);
+      }
+      return;
+    case 'courier':
+      announce(0);
+      shot.pierce = Math.round(c.courier.pierce * CONFIG.stepsPerSecond);
+      return;
+    case 'worker':
+      announce(c.worker.radius);
+      for (const e of near(c.worker.radius)) {
+        zapEnemy(s, e, c.worker.damage, 'move');
+        stunEnemy(s, e, c.worker.stun);
+      }
+      return;
+    case 'nurse':
+      announce(c.nurse.radius);
+      for (const h of s.heroes) {
+        if (h.status === 'inside') continue;
+        if (h.id === hero.id || distance(h.x, h.y, shot.x, shot.y) <= c.nurse.radius + CONFIG.hero.radius)
+          healHero(s, h, c.nurse.heal);
+      }
+      return;
   }
 }
 

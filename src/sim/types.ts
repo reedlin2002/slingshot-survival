@@ -1,9 +1,10 @@
-import type { EnemyKind, HeroKind, UpgradeId } from '../config.ts';
+import type { EnemyKind, HeroKind, PropKind, UpgradeId } from '../config.ts';
 
 /**
  * 唯一的輸入格式：誰、角度。以後連線也只要傳這個。
  *
  * - 發射：who = 輪到的人，angle = 彈出去的方向
+ * - 急轉：who = 正在飛的人，angle = 新的方向
  * - 提早關門：who = 已經進門的人（angle 不看）
  * - 三選一：angle = 第幾張（0、1、2），who 不看
  */
@@ -64,6 +65,25 @@ export interface Enemy {
   timerSince: number;
   /** 鉤手：抓著誰，−1 = 沒有 */
   holding: number;
+  /** 被撞飛的速度 */
+  vx: number;
+  vy: number;
+  /** 還要暈幾輪 */
+  stun: number;
+  /** 被貫穿後幾步內不會再被撞第二下 */
+  guard: number;
+}
+
+/** 場景機關 */
+export interface Prop {
+  id: number;
+  kind: PropKind;
+  x: number;
+  y: number;
+  /** 變電箱：還要幾輪才能再用 */
+  wait: number;
+  /** 瓦斯桶：爆掉了 */
+  gone: boolean;
 }
 
 /** 等著引爆的爆炸。先排隊再一個一個處理，連鎖爆炸才不會亂。 */
@@ -73,8 +93,8 @@ export interface Blast {
   radius: number;
   enemyDamage: number;
   heroDamage: number;
-  /** burster = 爆裂者，bomb = 強化的小爆炸 */
-  source: 'burster' | 'bomb';
+  /** burster = 爆裂者，gas = 瓦斯桶，bomb = 強化的小爆炸 */
+  source: 'burster' | 'gas' | 'bomb';
 }
 
 /** 在飛的角色：位置、單位方向、速率 */
@@ -89,7 +109,18 @@ export interface Mover {
 /** 一發的全部狀態與成績 */
 export interface Shot extends Mover {
   who: number;
-  /** 撞到敵人幾次 */
+  /** 初速，急轉和輪胎堆的加速都照這個算 */
+  launchSpeed: number;
+  /** 還剩幾次急轉、已經轉了幾次 */
+  turns: number;
+  turned: number;
+  /** 還有幾步是貫穿狀態 */
+  pierce: number;
+  /** 下一次撞到敵人的傷害倍率 */
+  nextHit: number;
+  /** 角色已經停了，只剩被撞飛的敵人還在滑 */
+  done: boolean;
+  /** 撞到敵人幾次，被撞飛的敵人撞到別隻也算 */
   combo: number;
   /** 撞牆（含障礙物）幾次 */
   walls: number;
@@ -108,13 +139,23 @@ export interface Shot extends Mover {
 }
 
 export type HurtSource = 'bite' | 'blast' | 'punch' | 'drain';
-export type HitSource = 'skill' | 'blast' | 'spark';
+/** move = 急轉的效果，bump = 被撞飛的敵人撞到，slam = 撞飛後撞牆，shock = 變電箱 */
+export type HitSource = 'skill' | 'blast' | 'spark' | 'move' | 'bump' | 'slam' | 'shock';
 
 export type GameEvent =
   | { t: 'room'; room: number }
   | { t: 'turn'; who: number }
   | { t: 'skip'; who: number; status: HeroStatus }
   | { t: 'launch'; who: number }
+  /** 急轉；radius 是效果範圍，0 = 沒有範圍 */
+  | { t: 'turnShot'; who: number; kind: HeroKind; x: number; y: number; angle: number; radius: number }
+  /** 多了一次急轉 */
+  | { t: 'charge'; turns: number }
+  /** 被撞飛的敵人撞到另一隻 */
+  | { t: 'bump'; x: number; y: number; combo: number }
+  | { t: 'stun'; enemy: number }
+  /** 機關被觸發；targets 是變電箱電到的敵人 */
+  | { t: 'prop'; prop: number; kind: PropKind; x: number; y: number; targets: { x: number; y: number }[] }
   | { t: 'wall'; x: number; y: number }
   /** 角色撞到敵人 */
   | { t: 'hit'; enemy: number; x: number; y: number; damage: number; combo: number; dead: boolean }
@@ -191,6 +232,7 @@ export interface GameState {
   doorOpen: boolean;
   heroes: Hero[];
   enemies: Enemy[];
+  props: Prop[];
   nextId: number;
   shot: Shot | null;
   blasts: Blast[];

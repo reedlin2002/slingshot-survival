@@ -1,5 +1,6 @@
 import { CONFIG } from '../config.ts';
 import { distance } from './math.ts';
+import { triggerProp } from './props.ts';
 import type { Enemy, GameEvent, GameState, Hero, HitSource, HurtSource } from './types.ts';
 import { hurtFactor } from './upgrades.ts';
 
@@ -29,6 +30,20 @@ export function hurtEnemy(s: GameState, e: Enemy, amount: number): boolean {
   return true;
 }
 
+export function stunEnemy(s: GameState, e: Enemy, rounds: number): void {
+  if (!isAlive(e) || e.stun >= rounds) return;
+  e.stun = rounds;
+  emit(s, { t: 'stun', enemy: e.id });
+}
+
+/** 推敵人一把：(ux, uy) 是方向，speed 是速度，越重推得越少 */
+export function pushEnemy(e: Enemy, ux: number, uy: number, speed: number): void {
+  const push = CONFIG.enemies[e.kind].pushable;
+  if (push === 0) return;
+  e.vx += ux * speed * push;
+  e.vy += uy * speed * push;
+}
+
 /** 敵人死掉：爆裂者會爆炸，鉤手會放人。只有我方那一發造成的才算擊殺。 */
 export function killEnemy(s: GameState, e: Enemy): void {
   e.hp = 0;
@@ -36,6 +51,11 @@ export function killEnemy(s: GameState, e: Enemy): void {
   if (shot) {
     shot.kills++;
     s.stats.kills++;
+    const turn = CONFIG.turn;
+    if (shot.kills % turn.killsPer === 0 && shot.turns < turn.max) {
+      shot.turns++;
+      emit(s, { t: 'charge', turns: shot.turns });
+    }
     const bomb = CONFIG.upgrades.bomb;
     if (s.upgrades.bomb > 0 && shot.kills % bomb.every === 0) {
       s.blasts.push({
@@ -71,12 +91,21 @@ export function zapEnemy(s: GameState, e: Enemy, amount: number, source: HitSour
   emit(s, { t: 'zap', enemy: e.id, x: e.x, y: e.y, damage: amount, dead, source });
 }
 
-/** 處理所有排隊的爆炸；爆炸打死爆裂者會再接著爆 */
+/** 處理所有排隊的爆炸；打死爆裂者、波及瓦斯桶都會再接著爆 */
 export function settleBlasts(s: GameState): void {
   for (let b = s.blasts.shift(); b; b = s.blasts.shift()) {
     emit(s, { t: 'blast', x: b.x, y: b.y, radius: b.radius, source: b.source });
     for (const e of s.enemies) {
-      if (isAlive(e) && distance(e.x, e.y, b.x, b.y) <= b.radius + e.radius) zapEnemy(s, e, b.enemyDamage, 'blast');
+      if (!isAlive(e)) continue;
+      const d = distance(e.x, e.y, b.x, b.y);
+      const reach = b.radius + e.radius;
+      if (d > reach) continue;
+      zapEnemy(s, e, b.enemyDamage, 'blast');
+      if (d > 0) pushEnemy(e, (e.x - b.x) / d, (e.y - b.y) / d, CONFIG.knock.blast * (1 - d / reach));
+    }
+    for (const p of s.props) {
+      if (p.kind !== 'gas' || p.gone) continue;
+      if (distance(p.x, p.y, b.x, b.y) <= b.radius + CONFIG.props.gas.radius) triggerProp(s, p);
     }
     if (b.heroDamage <= 0) continue;
     for (const h of s.heroes) {
@@ -87,6 +116,7 @@ export function settleBlasts(s: GameState): void {
 
 export function removeDead(s: GameState): void {
   if (s.enemies.some((e) => !isAlive(e))) s.enemies = s.enemies.filter(isAlive);
+  if (s.props.some((p) => p.gone)) s.props = s.props.filter((p) => !p.gone);
 }
 
 export function hurtHero(s: GameState, h: Hero, amount: number, source: HurtSource): void {

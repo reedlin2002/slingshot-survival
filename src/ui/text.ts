@@ -12,6 +12,8 @@ export const HERO_NAME: Record<HeroKind, string> = {
 
 /** 說明裡的數字直接讀 config，改數值時文案不會對不上 */
 export const UPGRADE_TEXT: Record<UpgradeId, { name: string; desc: string }> = {
+  turn: { name: '身手矯健', desc: `每一發多 ${u.turn} 次急轉` },
+  knock: { name: '撞球高手', desc: `把殭屍撞飛造成的傷害 +${pct(u.knock)}` },
   power: { name: '蠻力', desc: `碰撞傷害 +${pct(u.power)}` },
   wall: { name: '彈牆高手', desc: `同一發每撞一次牆，傷害 +${pct(u.wall)}` },
   speed: { name: '橡皮筋加倍', desc: `彈出去的初速 +${pct(u.speed)}` },

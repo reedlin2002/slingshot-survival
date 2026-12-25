@@ -1,18 +1,25 @@
-import { CONFIG, type EnemyKind } from '../src/config.ts';
+import { CONFIG, type EnemyKind, type PropKind } from '../src/config.ts';
 import { createEnemy } from '../src/sim/enemies.ts';
 import { applyInput, createGame, isWaiting, step } from '../src/sim/game.ts';
-import type { Enemy, GameEvent, GameState, Shot } from '../src/sim/types.ts';
+import type { Enemy, GameEvent, GameState, Prop, Shot } from '../src/sim/types.ts';
 
 export const UP = -Math.PI / 2;
 export const RIGHT = 0;
 
-/** 一個空場：沒有敵人，四個人站在開場位置 */
+/** 一個空場：沒有敵人也沒有機關，四個人站在開場位置 */
 export function arena(room = 1, seed = 1): GameState {
   const s = createGame(seed);
   s.room = room;
   s.enemies = [];
+  s.props = [];
   s.events = [];
   return s;
+}
+
+export function addProp(s: GameState, kind: PropKind, x: number, y: number): Prop {
+  const p: Prop = { id: s.nextId++, kind, x, y, wait: 0, gone: false };
+  s.props.push(p);
+  return p;
 }
 
 export function place(s: GameState, who: number, x: number, y: number): void {

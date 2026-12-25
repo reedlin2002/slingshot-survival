@@ -1,9 +1,21 @@
-import { CONFIG, type Obstacle } from '../config.ts';
+import { CONFIG, type Obstacle, type Solid } from '../config.ts';
 import { clamp } from './math.ts';
-import type { GameState, Mover } from './types.ts';
+import type { GameState, Mover, Prop } from './types.ts';
+
+/** 一步是幾秒 */
+export const STEP = 1 / CONFIG.stepsPerSecond;
 
 export function obstaclesOf(s: GameState): Obstacle[] {
   return CONFIG.rooms[s.room - 1]!.obstacles;
+}
+
+export function propSolid(p: Prop): Solid {
+  return { shape: 'circle', x: p.x, y: p.y, r: CONFIG.props[p.kind].radius };
+}
+
+/** 場上所有站不進去的東西：障礙物和還在的機關 */
+export function solidsOf(s: GameState): Solid[] {
+  return [...obstaclesOf(s), ...s.props.filter((p) => !p.gone).map(propSolid)];
 }
 
 /** 沿著法線 (nx, ny) 反射；法線是單位向量，指向移動者這一側 */
@@ -39,7 +51,7 @@ export function bounceWalls(m: Mover, r: number): number {
 }
 
 /** 圓 (x, y, r) 有沒有疊到障礙物；有的話回傳推出去的方向和距離 */
-function overlap(o: Obstacle, x: number, y: number, r: number): { nx: number; ny: number; depth: number } | null {
+export function overlap(o: Solid, x: number, y: number, r: number): { nx: number; ny: number; depth: number } | null {
   if (o.shape === 'circle') {
     const dx = x - o.x;
     const dy = y - o.y;
@@ -74,27 +86,30 @@ function overlap(o: Obstacle, x: number, y: number, r: number): { nx: number; ny
 }
 
 /** 撞障礙物反彈，回傳撞了幾個 */
-export function bounceObstacles(m: Mover, r: number, obstacles: Obstacle[]): number {
+export function bounceObstacles(m: Mover, r: number, obstacles: Solid[]): number {
   let n = 0;
-  for (const o of obstacles) {
-    const hit = overlap(o, m.x, m.y, r);
-    if (!hit) continue;
-    m.x += hit.nx * hit.depth;
-    m.y += hit.ny * hit.depth;
-    if (m.dx * hit.nx + m.dy * hit.ny >= 0) continue;
-    reflect(m, hit.nx, hit.ny);
-    n++;
-  }
+  for (const o of obstacles) if (bounceOff(m, r, o)) n++;
   return n;
 }
 
-export function touchesObstacle(x: number, y: number, r: number, obstacles: Obstacle[]): boolean {
-  return obstacles.some((o) => overlap(o, x, y, r) !== null);
+/** 撞一個東西反彈，有真的彈到才回傳 true */
+export function bounceOff(m: Mover, r: number, o: Solid): boolean {
+  const hit = overlap(o, m.x, m.y, r);
+  if (!hit) return false;
+  m.x += hit.nx * hit.depth;
+  m.y += hit.ny * hit.depth;
+  if (m.dx * hit.nx + m.dy * hit.ny >= 0) return false;
+  reflect(m, hit.nx, hit.ny);
+  return true;
+}
+
+export function touchesSolid(x: number, y: number, r: number, solids: Solid[]): boolean {
+  return solids.some((o) => overlap(o, x, y, r) !== null);
 }
 
 /** 把一個圓推回場內、推出障礙物 */
-export function keepInside(p: { x: number; y: number }, r: number, obstacles: Obstacle[]): void {
-  for (const o of obstacles) {
+export function keepInside(p: { x: number; y: number }, r: number, solids: Solid[]): void {
+  for (const o of solids) {
     const hit = overlap(o, p.x, p.y, r);
     if (!hit) continue;
     p.x += hit.nx * hit.depth;

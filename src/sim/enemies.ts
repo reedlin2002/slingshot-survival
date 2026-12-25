@@ -1,12 +1,9 @@
 import { CONFIG, type EnemyKind } from '../config.ts';
 import { emit, hurtHero, isAlive, isAwake, killEnemy, removeDead, settleBlasts } from './combat.ts';
-import { keepInside, obstaclesOf } from './geometry.ts';
+import { keepInside, overlap, propSolid, solidsOf } from './geometry.ts';
 import { clamp, direction, distance } from './math.ts';
 import { settle } from './shot.ts';
 import type { Enemy, GameState, Hero } from './types.ts';
-
-/** 移動後只要離這麼近就算貼到人（互推時會有一點點縫） */
-const TOUCH_SLACK = 1.5;
 
 export function createEnemy(s: GameState, kind: EnemyKind, x: number, y: number): Enemy {
   const c = CONFIG.enemies[kind];
@@ -22,6 +19,10 @@ export function createEnemy(s: GameState, kind: EnemyKind, x: number, y: number)
     timer: kind === 'grappler' ? CONFIG.enemies.grappler.firstGrab : 0,
     timerSince: s.totalRounds,
     holding: -1,
+    vx: 0,
+    vy: 0,
+    stun: 0,
+    guard: 0,
   };
   s.enemies.push(e);
   emit(s, { t: 'spawn', enemy: e.id, kind });
@@ -46,7 +47,7 @@ function nearestHero(s: GameState, e: Enemy, wanted: (h: Hero) => boolean): Hero
 export function stepMove(s: GameState, steps: number): void {
   for (const e of s.enemies) {
     const move = CONFIG.enemies[e.kind].move;
-    if (move === 0) continue;
+    if (move === 0 || e.stun > 0) continue;
     const target = nearestHero(s, e, isAwake);
     if (!target) continue;
     const dx = target.x - e.x;
@@ -88,6 +89,15 @@ function separate(s: GameState): void {
   }
   const { w, h } = CONFIG.field;
   for (const e of list) {
+    // 障礙物會翻過去，機關要繞開
+    if (CONFIG.enemies[e.kind].pushable > 0) {
+      for (const p of s.props) {
+        const hit = overlap(propSolid(p), e.x, e.y, e.radius);
+        if (!hit) continue;
+        e.x += hit.nx * hit.depth;
+        e.y += hit.ny * hit.depth;
+      }
+    }
     e.x = clamp(e.x, e.radius, w - e.radius);
     e.y = clamp(e.y, e.radius, h - e.radius);
   }
@@ -96,14 +106,14 @@ function separate(s: GameState): void {
 function touchedHero(s: GameState, e: Enemy): Hero | null {
   const h = nearestHero(s, e, isAwake);
   if (!h) return null;
-  return distance(h.x, h.y, e.x, e.y) <= CONFIG.hero.radius + e.radius + TOUCH_SLACK ? h : null;
+  return distance(h.x, h.y, e.x, e.y) <= CONFIG.hero.radius + e.radius + CONFIG.enemies.touch ? h : null;
 }
 
 /** 敵人攻擊：倒地倒數 → 殭屍咬 → 爆裂者自爆 → 巨漢出拳 → 鉤手 */
 export function enemiesAct(s: GameState): void {
   countDown(s);
   const each = (kind: EnemyKind, act: (e: Enemy) => void) => {
-    for (const e of s.enemies) if (e.kind === kind && isAlive(e)) act(e);
+    for (const e of s.enemies) if (e.kind === kind && isAlive(e) && e.stun === 0) act(e);
   };
   each('zombie', (e) => {
     const h = touchedHero(s, e);
@@ -115,6 +125,7 @@ export function enemiesAct(s: GameState): void {
   settleBlasts(s);
   each('giant', (e) => punch(s, e));
   each('grappler', (e) => grapple(s, e));
+  for (const e of s.enemies) if (e.stun > 0) e.stun--;
   removeDead(s);
 }
 
@@ -130,7 +141,7 @@ function punch(s: GameState, e: Enemy): void {
   const d = distance(h.x, h.y, e.x, e.y) || 1;
   h.x += ((h.x - e.x) / d) * c.knock;
   h.y += ((h.y - e.y) / d) * c.knock;
-  keepInside(h, CONFIG.hero.radius, obstaclesOf(s));
+  keepInside(h, CONFIG.hero.radius, solidsOf(s));
   settle(s, h);
   emit(s, { t: 'knock', who: h.id, enemy: e.id, ...from });
 }

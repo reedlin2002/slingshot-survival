@@ -10,7 +10,12 @@
 export type HeroKind = 'boxer' | 'courier' | 'worker' | 'nurse';
 export type EnemyKind = 'zombie' | 'burster' | 'grappler' | 'giant';
 
+/** 場景機關：瓦斯桶、變電箱、輪胎堆 */
+export type PropKind = 'gas' | 'power' | 'tire';
+
 export type UpgradeId =
+  | 'turn'
+  | 'knock'
   | 'power'
   | 'wall'
   | 'speed'
@@ -22,9 +27,11 @@ export type UpgradeId =
   | 'start'
   | 'bomb';
 
-export type Obstacle =
-  | { look: 'barrier' | 'scooter' | 'sign' | 'bench'; shape: 'rect'; x: number; y: number; w: number; h: number }
-  | { look: 'lamp'; shape: 'circle'; x: number; y: number; r: number };
+export type Solid =
+  | { shape: 'rect'; x: number; y: number; w: number; h: number }
+  | { shape: 'circle'; x: number; y: number; r: number };
+
+export type Obstacle = Solid & { look: 'barrier' | 'scooter' | 'sign' | 'bench' | 'lamp' };
 
 export interface RoomConfig {
   /** 撐過幾輪門才會開 */
@@ -35,6 +42,8 @@ export interface RoomConfig {
   giantRound?: number;
   /** 障礙物。厚度別超過 26，不然站在上面的殭屍會打不到 */
   obstacles: Obstacle[];
+  /** 場景機關 */
+  props: { kind: PropKind; x: number; y: number }[];
 }
 
 export const CONFIG = {
@@ -83,11 +92,63 @@ export const CONFIG = {
     comboBonusMax: 1,
   },
 
+  /** 急轉：飛行中再拖一次，當場改方向 */
+  turn: {
+    /** 每一發一開始有幾次 */
+    start: 1,
+    /** 同一發每殺幾隻多一次，最多存幾次 */
+    killsPer: 3,
+    max: 3,
+    /** 急轉後的速度至少是初速的幾倍 */
+    speed: 0.9,
+    /** 每個角色急轉時的效果 */
+    moves: {
+      /** 拳擊手：震開身邊的敵人，急轉後第一下傷害加倍 */
+      boxer: { radius: 75, damage: 12, push: 460, nextHit: 2 },
+      /** 快遞員：多一次急轉，急轉後幾秒內直接貫穿 */
+      courier: { extra: 1, pierce: 0.35 },
+      /** 工人：砸地，把身邊的敵人震暈幾輪 */
+      worker: { radius: 85, damage: 6, stun: 1 },
+      /** 護理師：身邊的人（含自己）回血 */
+      nurse: { radius: 100, heal: 10 },
+    },
+  },
+
+  /** 撞飛：沒打死的敵人會滑出去，撞到別隻或撞牆都會痛 */
+  knock: {
+    /** 撞飛的速度 = 角色當下的速率 × power */
+    power: 0.6,
+    /** 爆炸中心把敵人炸飛的速度 */
+    blast: 420,
+    /** 滑行每秒減速多少 */
+    friction: 900,
+    /** 撞到別的敵人：兩邊各受多少傷、傳過去幾成速度、自己留幾成 */
+    bumpDamage: 8,
+    pass: 0.8,
+    keep: 0.25,
+    /** 撞牆或障礙物：受多少傷、彈回幾成速度 */
+    wallDamage: 8,
+    wallBounce: 0.35,
+    /** 撞得比這慢就不痛 */
+    minSpeed: 130,
+  },
+
+  props: {
+    /** 瓦斯桶：碰到就爆，爆炸也會引爆它 */
+    gas: { radius: 12, blast: { radius: 85, enemyDamage: 45, heroDamage: 12 } },
+    /** 變電箱：電附近的敵人並電暈幾輪，之後要幾輪才能再用 */
+    power: { radius: 14, reach: 110, damage: 12, stun: 1, recharge: 4 },
+    /** 輪胎堆：撞到會加速，最快到初速的 maxSpeed 倍 */
+    tire: { radius: 15, boost: 1.15, maxSpeed: 1.1 },
+  },
+
   /**
    * 血 = hp + hpPerRoom × 第幾間。move 是每輪走多遠。
    * pushable 是敵人互相推擠時的份量：0 = 推不動。
    */
   enemies: {
+    /** 離人多近算碰到（邊緣到邊緣） */
+    touch: 1.5,
     zombie: { radius: 13, hp: 19, hpPerRoom: 1, move: 45, pushable: 1, bite: 3, opening: 4, openingPerRoom: 1 },
     burster: {
       radius: 17,
@@ -126,6 +187,8 @@ export const CONFIG = {
   director: {
     /** 新的敵人離人至少多遠 */
     spawnGap: 90,
+    /** 開場的殭屍站在場地上面多少範圍內（0–1） */
+    openingDepth: 0.55,
     /** 場上最多幾隻 */
     maxEnemies: 34,
     /** 平時每輪平均生幾隻：base + perRoom × 第幾間，門開後每輪再累加 perDoorRound */
@@ -144,6 +207,10 @@ export const CONFIG = {
   offer: 3,
 
   upgrades: {
+    /** 每一發多一次急轉 */
+    turn: 1,
+    /** 撞飛造成的傷害 +60% */
+    knock: 0.6,
     /** 碰撞傷害 +30% */
     power: 0.3,
     /** 同一發每撞一次牆，傷害 +10% */
@@ -168,11 +235,24 @@ export const CONFIG = {
 
   /** 第 1–5 間 */
   rooms: [
-    { doorAfter: 7, maxSpecials: 1, obstacles: [] },
+    {
+      doorAfter: 7,
+      maxSpecials: 1,
+      obstacles: [],
+      props: [
+        { kind: 'gas', x: 96, y: 236 },
+        { kind: 'gas', x: 268, y: 306 },
+      ],
+    },
     {
       doorAfter: 8,
       maxSpecials: 1,
       obstacles: [{ look: 'barrier', shape: 'rect', x: 180, y: 300, w: 130, h: 18 }],
+      props: [
+        { kind: 'power', x: 62, y: 212 },
+        { kind: 'gas', x: 288, y: 196 },
+        { kind: 'tire', x: 306, y: 392 },
+      ],
     },
     {
       doorAfter: 8,
@@ -180,6 +260,11 @@ export const CONFIG = {
       obstacles: [
         { look: 'scooter', shape: 'rect', x: 104, y: 236, w: 20, h: 84 },
         { look: 'sign', shape: 'rect', x: 248, y: 356, w: 100, h: 18 },
+      ],
+      props: [
+        { kind: 'gas', x: 200, y: 216 },
+        { kind: 'tire', x: 306, y: 168 },
+        { kind: 'gas', x: 62, y: 384 },
       ],
     },
     {
@@ -189,8 +274,25 @@ export const CONFIG = {
         { look: 'lamp', shape: 'circle', x: 180, y: 200, r: 13 },
         { look: 'bench', shape: 'rect', x: 92, y: 340, w: 18, h: 96 },
       ],
+      props: [
+        { kind: 'power', x: 290, y: 286 },
+        { kind: 'gas', x: 78, y: 170 },
+        { kind: 'tire', x: 236, y: 410 },
+      ],
     },
-    { doorAfter: 10, maxSpecials: 2, giantRound: 4, obstacles: [] },
+    {
+      doorAfter: 10,
+      maxSpecials: 2,
+      giantRound: 4,
+      obstacles: [],
+      props: [
+        { kind: 'power', x: 58, y: 270 },
+        { kind: 'power', x: 302, y: 270 },
+        { kind: 'gas', x: 180, y: 190 },
+        { kind: 'tire', x: 112, y: 404 },
+        { kind: 'tire', x: 248, y: 404 },
+      ],
+    },
   ] as RoomConfig[],
 
   /** 每個階段演多久（秒）。只影響節奏，不影響勝負。 */
@@ -202,6 +304,34 @@ export const CONFIG = {
     spawn: 0.3,
     clear: 0.9,
   },
+};
+
+/** 四種電腦玩家：跑勝率用，高手也負責 ?autoplay=1 */
+export const BOTS = {
+  /** 高手和只清怪：試幾個平均分布的角度 */
+  angles: 36,
+  /** 新手：只看幾個隨機角度，射出時再偏幾度以內 */
+  noviceAngles: 12,
+  noviceWobble: 3,
+  /** 急轉：每次看幾個角度，要比「不轉」多幾分才轉，一發最多想幾次 */
+  turn: { angles: 24, margin: 6, looks: 6 },
+  /** 新手有幾成機會想到要急轉 */
+  noviceTurns: 0.5,
+  /** 評分：這一發試射完的成績 × 權重 */
+  score: {
+    damage: 0.6,
+    kill: 12,
+    rescue: 90,
+    revive: 100,
+    enter: 130,
+    heal: 0.8,
+    friendlyDamage: -1.5,
+  },
+  /** npm run sim：每種跑幾局、一局最多幾輪 */
+  games: 200,
+  maxRounds: 200,
+  /** 過關標準（勝率 %） */
+  target: { expertMin: 85, clearerGap: 8, noviceMin: 10, noviceMax: 30, randomMax: 3 },
 };
 
 export const FEEL = {

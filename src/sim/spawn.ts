@@ -1,5 +1,5 @@
 import { CONFIG } from '../config.ts';
-import { obstaclesOf, touchesObstacle } from './geometry.ts';
+import { solidsOf, touchesSolid } from './geometry.ts';
 import { distance } from './math.ts';
 import { randomInt, randomRange } from './rng.ts';
 import type { Edge, GameState } from './types.ts';
@@ -34,9 +34,9 @@ export function openingSpot(s: GameState, r: number): Spot {
   const { w, h } = CONFIG.field;
   let best: Spot = { x: w / 2, y: r };
   for (let i = 0; i < 60; i++) {
-    const p = { x: randomRange(s, r, w - r), y: randomRange(s, r, h * 0.55) };
+    const p = { x: randomRange(s, r, w - r), y: randomRange(s, r, h * CONFIG.director.openingDepth) };
     const legal =
-      gapToHeroes(s, p) >= CONFIG.director.spawnGap && !touchesObstacle(p.x, p.y, r, obstaclesOf(s)) && !crowded(s, p, r);
+      gapToHeroes(s, p) >= CONFIG.director.spawnGap && !touchesSolid(p.x, p.y, r, solidsOf(s)) && !crowded(s, p, r);
     if (legal) return p;
     best = p;
   }
