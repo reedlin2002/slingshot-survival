@@ -3,16 +3,25 @@
 > 直式手機網頁遊戲。拖住往後拉、放手把角色彈出去，清掉屍潮、撞回隊友，從安全屋打到安全屋。
 > 一個人操作四個角色，一局大約 8 分鐘。不用安裝、不用帳號，打開網頁就能玩。
 
-<p align="center">
-  <img src="docs/title.jpg" width="24%" alt="標題畫面" />
-  <img src="docs/aim.jpg" width="24%" alt="瞄準：預覽線、打得死的殭屍有骷髏記號" />
-  <img src="docs/horde.jpg" width="24%" alt="屍潮衝進來" />
-  <img src="docs/result.jpg" width="24%" alt="通關結算" />
-</p>
+<table>
+  <tr>
+    <td width="33%"><img src="docs/turn.gif" alt="拖曳瞄準、放手彈出去，飛到一半再拖一次急轉，引爆瓦斯桶，撞到隊友換他們放招" /></td>
+    <td width="33%"><img src="docs/rescue.gif" alt="急轉之後撞穿右邊整排殭屍，最後停在被抓的拳擊手身上，把他救下來" /></td>
+    <td width="33%"><img src="docs/horde.gif" alt="第五間，殭屍圍滿全場，急轉兩次沿著左邊一路撞上去" /></td>
+  </tr>
+  <tr>
+    <td align="center"><b>飛到一半還能急轉</b><br />第一發就清光 8 隻</td>
+    <td align="center"><b>最後停在隊友身上</b><br />34 連擊，順便救人</td>
+    <td align="center"><b>被圍住也能翻盤</b><br />場上 40 隻，一發倒 27 隻</td>
+  </tr>
+</table>
+
+動圖是挑電腦高手打出來的好球，用慢一點的手勢重播錄的。
 
 ## 目錄
 
 - [怎麼玩](#怎麼玩)
+- [畫面](#畫面)
 - [跑起來](#跑起來)
 - [用手機玩](#用手機玩)
 - [數值在哪裡改](#數值在哪裡改)
@@ -46,11 +55,42 @@ flowchart TD
 
 撐過指定的輪數門就會開，把四個人都彈進門。沒進門的人下一間只剩 30 血。過五間就贏。
 
+## 畫面
+
+五間安全屋，五條街：
+
+<table>
+  <tr>
+    <td width="20%"><img src="docs/street-1.jpg" alt="老街騎樓：撞到兩個隊友，一個放閃電、一個放十字衝擊" /></td>
+    <td width="20%"><img src="docs/street-2.jpg" alt="夜市口：工人沿著右邊一路撞上去，14 連擊" /></td>
+    <td width="20%"><img src="docs/street-3.jpg" alt="機車街：快遞員貫穿左邊整排殭屍，24 連擊" /></td>
+    <td width="20%"><img src="docs/street-4.jpg" alt="廟口：22 連擊，左上角的拳擊手還被抓著" /></td>
+    <td width="20%"><img src="docs/street-5.jpg" alt="高架橋下：29 連擊" /></td>
+  </tr>
+  <tr>
+    <td align="center">1 老街騎樓</td>
+    <td align="center">2 夜市口</td>
+    <td align="center">3 機車街</td>
+    <td align="center">4 廟口</td>
+    <td align="center">5 高架橋下</td>
+  </tr>
+</table>
+
+標題、過關三選一、通關合照（只拍得到有進門的人）：
+
+<p align="center">
+  <img src="docs/title.jpg" width="32%" alt="標題畫面：四個角色站在下雨的街上" />
+  <img src="docs/pick.jpg" width="32%" alt="過關後從三張強化裡挑一張" />
+  <img src="docs/result.jpg" width="32%" alt="通關結算：擊殺 432、最高連擊 57、救人 8 次" />
+</p>
+
 ## 跑起來
 
 需要 Node 22.12 以上。
 
 ```bash
+git clone https://github.com/reedlin2002/slingshot-survival.git
+cd slingshot-survival
 npm install
 npm run dev
 ```

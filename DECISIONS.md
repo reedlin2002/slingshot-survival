@@ -42,6 +42,9 @@ SPEC.md 沒寫到、或寫得有兩種讀法的地方，都記在這裡。原則
 - **放在哪**：`strike/` 原本是空的，所以專案直接放這裡，沒有另開 `slingshot/`。上層的 `workspace` 是公開網站的 repo，它的 `.gitignore` 寫明其他專案各自獨立，所以在這裡另外 `git init`。
 - **`src/sim/` 不碰瀏覽器**：用 `tsconfig.sim.json` 單獨做型別檢查，不給 DOM 也不給 Node 型別。誰在裡面寫了 `window`，`npm run build` 就會失敗。
 
+- **上傳 GitHub**：倉庫名跟 `package.json` 一樣叫 `slingshot-survival`，先設成私人，要公開再自己切。沒有架網站。
+- **README 的動圖**：先讓電腦高手打幾十局，挑出精彩的一發，再照同一個 seed 和輸入重播，用看得見的手指、慢一點的手勢錄下來。
+
 ## 模擬
 
 - **三角函數自己算**：`Math.sin/cos` 各瀏覽器可能差最後一位，彈幾次就會分岔。只用加減乘除和開根號，以後連線才對得起來。
