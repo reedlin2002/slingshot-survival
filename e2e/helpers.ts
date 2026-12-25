@@ -8,6 +8,20 @@ export function watch(page: Page): string[] {
   return seen;
 }
 
+/** 全程盯著連擊數字，回傳它最靠右的時候離螢幕右邊還有幾 px（描邊 4 px 也算進去） */
+export async function watchCombo(page: Page): Promise<() => Promise<number>> {
+  const far = await page.evaluateHandle(() => {
+    const seen = { right: 0 };
+    const look = () => {
+      for (const e of document.querySelectorAll('.combo.on b, .combo.on em')) seen.right = Math.max(seen.right, e.getBoundingClientRect().right + 4);
+      requestAnimationFrame(look);
+    };
+    look();
+    return seen;
+  });
+  return () => far.evaluate((seen) => innerWidth - seen.right);
+}
+
 /** 用真的觸控事件拖一段。hold 是手指還按著的時候要做的事 */
 export async function drag(page: Page, from: [number, number], to: [number, number], hold?: () => Promise<void>): Promise<void> {
   const cdp = await page.context().newCDPSession(page);

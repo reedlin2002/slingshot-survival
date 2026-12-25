@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { drag, snap, tidy, watch } from './helpers.ts';
+import { drag, snap, tidy, watch, watchCombo } from './helpers.ts';
 
 /** 等到遊戲狀態符合條件，規則先停住，等橫幅收掉、特效演完再拍，拍完繼續 */
 async function freeze(page: Page, name: string, ready: () => boolean): Promise<void> {
@@ -15,6 +15,7 @@ async function freeze(page: Page, name: string, ready: () => boolean): Promise<v
 test('電腦高手自己玩到結算', async ({ page }) => {
   const problems = watch(page);
   await page.goto('?autoplay=1&seed=7');
+  const comboGap = await watchCombo(page);
   await freeze(page, '3-grabbed', () => window.__game.state.phase === 'aim' && window.__game.state.heroes.some((h) => h.status === 'grabbed'));
   await freeze(page, '4-horde', () => {
     const s = window.__game.state;
@@ -33,6 +34,7 @@ test('電腦高手自己玩到結算', async ({ page }) => {
   await snap(page, '6-result');
   const { result, stats } = await page.evaluate(() => ({ result: window.__game.state.result, stats: window.__game.state.stats }));
   expect(result).toBe('win');
+  expect(await comboGap(), '連擊數字被螢幕切掉').toBeGreaterThanOrEqual(0);
   await expect(page.locator('.stats dd')).toHaveText(['全通', String(stats.kills), String(stats.bestCombo), `${stats.rescues} 次`]);
   await expect(page.locator('.go')).toHaveText('再來一局');
   expect(problems).toEqual([]);
@@ -80,6 +82,8 @@ test('小螢幕：沒急轉過的人，第二發會放慢讓他試', async ({ pa
   const problems = watch(page);
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto('?seed=7');
+  // 標題字是從上面掉下來的，等它落定再量
+  await page.locator('.title .head').evaluate(async (e) => void (await Promise.all(e.getAnimations().map((a) => a.finished))));
   await tidy(page, '標題');
   await page.locator('.go').tap();
   const myTurn = (turn: number) => page.waitForFunction((t) => window.__game.mode === 'play' && window.__game.state.phase === 'aim' && window.__game.state.turn === t, turn);

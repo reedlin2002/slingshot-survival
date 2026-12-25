@@ -302,7 +302,7 @@ button:focus-visible {
 }
 .combo {
   position: absolute;
-  right: 10px;
+  right: 20px;
   top: calc(var(--sat) + 100px);
   display: grid;
   justify-items: end;
@@ -310,7 +310,7 @@ button:focus-visible {
   line-height: 0.9;
   color: #fff;
   opacity: 0;
-  transform: rotate(-7deg) translateX(30px);
+  transform: rotate(-7deg) translateY(14px);
   transform-origin: right center;
   transition:
     opacity 0.25s,
@@ -322,10 +322,12 @@ button:focus-visible {
   opacity: 1;
   transform: rotate(-7deg);
 }
+/* 放大時往左長，才不會被螢幕右邊切掉 */
 .combo b {
   font-size: 74px;
   font-weight: 400;
   letter-spacing: -0.04em;
+  transform-origin: right center;
 }
 .combo span {
   font-size: 19px;
@@ -341,7 +343,7 @@ button:focus-visible {
 }
 @keyframes pop {
   from {
-    transform: scale(1.7);
+    transform: scale(1.5);
   }
 }
 .combo[data-heat='1'] {
