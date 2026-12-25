@@ -1,5 +1,5 @@
 import { CONFIG } from '../config.ts';
-import { emit, hurtEnemy, isAlive, removeDead, reviveHero } from './combat.ts';
+import { emit, freeHero, hurtEnemy, isAlive, removeDead, reviveHero, settleBlasts } from './combat.ts';
 import { bounceObstacles, bounceWalls, keepInside, obstaclesOf, reflect } from './geometry.ts';
 import { direction } from './math.ts';
 import { useSkill } from './skills.ts';
@@ -73,7 +73,12 @@ function advance(s: GameState, shot: Shot, hero: Hero): boolean {
   hitEnemies(s, shot);
   hero.x = shot.x;
   hero.y = shot.y;
-  return hitMates(s, shot, hero);
+  settleBlasts(s);
+  // 被爆炸炸倒就不會再往前飛了
+  if (hero.status !== 'ready') return true;
+  const stopped = hitMates(s, shot, hero);
+  settleBlasts(s);
+  return stopped || (hero.status as Hero['status']) !== 'ready';
 }
 
 /** 碰到上緣、而且人在門的寬度內 */
@@ -118,7 +123,10 @@ function hitEnemies(s: GameState, shot: Shot): void {
   }
 }
 
-/** 撞到隊友。站著的穿過去放友情技；倒地的扶起來，這一發就停在他旁邊。 */
+/**
+ * 撞到隊友。站著的穿過去、放他的友情技；
+ * 被抓的救出來、倒地的扶起來，但這一發就停在他旁邊。
+ */
 function hitMates(s: GameState, shot: Shot, hero: Hero): boolean {
   const reach = CONFIG.hero.radius * 2;
   for (const mate of s.heroes) {
@@ -131,7 +139,8 @@ function hitMates(s: GameState, shot: Shot, hero: Hero): boolean {
       shot.used[mate.id] = true;
       useSkill(s, mate);
     } else {
-      reviveHero(s, mate, hero);
+      if (mate.status === 'grabbed') freeHero(s, mate, hero);
+      else reviveHero(s, mate, hero);
       return true;
     }
   }
@@ -139,7 +148,7 @@ function hitMates(s: GameState, shot: Shot, hero: Hero): boolean {
 }
 
 /** 停下來的人不要疊在別人身上：往外推到剛好碰到 */
-function settle(s: GameState, hero: Hero): void {
+export function settle(s: GameState, hero: Hero): void {
   const obstacles = obstaclesOf(s);
   const r = CONFIG.hero.radius;
   for (let i = 0; i < 8; i++) {

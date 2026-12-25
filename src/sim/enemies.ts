@@ -1,6 +1,8 @@
 import { CONFIG, type EnemyKind } from '../config.ts';
-import { emit, hurtHero, isAlive, isAwake, removeDead } from './combat.ts';
-import { clamp, distance } from './math.ts';
+import { emit, hurtHero, isAlive, isAwake, killEnemy, removeDead, settleBlasts } from './combat.ts';
+import { keepInside, obstaclesOf } from './geometry.ts';
+import { clamp, direction, distance } from './math.ts';
+import { settle } from './shot.ts';
 import type { Enemy, GameState, Hero } from './types.ts';
 
 /** 移動後只要離這麼近就算貼到人（互推時會有一點點縫） */
@@ -9,7 +11,18 @@ const TOUCH_SLACK = 1.5;
 export function createEnemy(s: GameState, kind: EnemyKind, x: number, y: number): Enemy {
   const c = CONFIG.enemies[kind];
   const hp = c.hp + c.hpPerRoom * s.room;
-  const e: Enemy = { id: s.nextId++, kind, x, y, radius: c.radius, hp, maxHp: hp };
+  const e: Enemy = {
+    id: s.nextId++,
+    kind,
+    x,
+    y,
+    radius: c.radius,
+    hp,
+    maxHp: hp,
+    timer: kind === 'grappler' ? CONFIG.enemies.grappler.firstGrab : 0,
+    timerSince: s.totalRounds,
+    holding: -1,
+  };
   s.enemies.push(e);
   emit(s, { t: 'spawn', enemy: e.id, kind });
   return e;
@@ -86,15 +99,86 @@ function touchedHero(s: GameState, e: Enemy): Hero | null {
   return distance(h.x, h.y, e.x, e.y) <= CONFIG.hero.radius + e.radius + TOUCH_SLACK ? h : null;
 }
 
-/** 敵人攻擊、倒地倒數 */
+/** 敵人攻擊：倒地倒數 → 殭屍咬 → 爆裂者自爆 → 巨漢出拳 → 鉤手 */
 export function enemiesAct(s: GameState): void {
   countDown(s);
-  for (const e of s.enemies) {
-    if (e.kind !== 'zombie' || !isAlive(e)) continue;
+  const each = (kind: EnemyKind, act: (e: Enemy) => void) => {
+    for (const e of s.enemies) if (e.kind === kind && isAlive(e)) act(e);
+  };
+  each('zombie', (e) => {
     const h = touchedHero(s, e);
     if (h) hurtHero(s, h, CONFIG.enemies.zombie.bite, 'bite');
-  }
+  });
+  each('burster', (e) => {
+    if (touchedHero(s, e)) killEnemy(s, e);
+  });
+  settleBlasts(s);
+  each('giant', (e) => punch(s, e));
+  each('grappler', (e) => grapple(s, e));
   removeDead(s);
+}
+
+/** 巨漢：一拳打飛。被抓的人有鉤手拉著，只會受傷。 */
+function punch(s: GameState, e: Enemy): void {
+  const c = CONFIG.enemies.giant;
+  const h = touchedHero(s, e);
+  if (!h) return;
+  const held = h.status === 'grabbed';
+  hurtHero(s, h, c.punch, 'punch');
+  if (held) return;
+  const from = { fromX: h.x, fromY: h.y };
+  const d = distance(h.x, h.y, e.x, e.y) || 1;
+  h.x += ((h.x - e.x) / d) * c.knock;
+  h.y += ((h.y - e.y) / d) * c.knock;
+  keepInside(h, CONFIG.hero.radius, obstaclesOf(s));
+  settle(s, h);
+  emit(s, { t: 'knock', who: h.id, enemy: e.id, ...from });
+}
+
+/** 鉤手：抓著人就扣血、讓他尖叫；沒抓人就倒數，時間到把最近的人拉過來 */
+function grapple(s: GameState, e: Enemy): void {
+  const c = CONFIG.enemies.grappler;
+  const held = s.heroes[e.holding];
+  if (held) {
+    hurtHero(s, held, c.drain, 'drain');
+    if (held.status !== 'grabbed') return;
+    s.screams += c.scream;
+    emit(s, { t: 'scream', who: held.id });
+    return;
+  }
+  if (e.timer > 0 && e.timerSince < s.totalRounds) e.timer--;
+  if (e.timer > 0) return;
+  const h = nearestHero(s, e, (v) => v.status === 'ready');
+  if (!h || distance(h.x, h.y, e.x, e.y) > c.reach) return;
+  const from = { fromX: h.x, fromY: h.y };
+  pullTo(s, e, h);
+  h.status = 'grabbed';
+  e.holding = h.id;
+  emit(s, { t: 'grab', who: h.id, enemy: e.id, ...from });
+}
+
+/** 把人拉到鉤手身邊：盡量靠原本的方向，被別人佔住或出界就往旁邊轉一點 */
+function pullTo(s: GameState, e: Enemy, h: Hero): void {
+  const r = CONFIG.hero.radius;
+  const { w, h: height } = CONFIG.field;
+  const reach = r + e.radius + 1;
+  const d = distance(h.x, h.y, e.x, e.y) || 1;
+  const ux = (h.x - e.x) / d;
+  const uy = (h.y - e.y) / d;
+  const others = s.heroes.filter((o) => o.id !== h.id && o.status !== 'dead' && o.status !== 'inside');
+  // 0°、+20°、−20°、+40°、−40° …
+  for (let i = 0; i < 18; i++) {
+    const turn = direction(((i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI) / 9);
+    const x = e.x + (ux * turn.x - uy * turn.y) * reach;
+    const y = e.y + (ux * turn.y + uy * turn.x) * reach;
+    if (x < r || x > w - r || y < r || y > height - r) continue;
+    if (others.some((o) => distance(o.x, o.y, x, y) < r * 2)) continue;
+    h.x = x;
+    h.y = y;
+    return;
+  }
+  h.x = clamp(e.x + ux * reach, r, w - r);
+  h.y = clamp(e.y + uy * reach, r, height - r);
 }
 
 /** 倒地的人倒數一輪；這一輪才倒下的不算 */

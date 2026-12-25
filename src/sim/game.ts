@@ -30,6 +30,8 @@ export function createGame(seed: number): GameState {
     enemies: [],
     nextId: 1,
     shot: null,
+    blasts: [],
+    screams: 0,
     stats: { kills: 0, bestCombo: 0, rescues: 0 },
     result: null,
     events: [],
@@ -127,6 +129,7 @@ function startRoom(s: GameState, room: number): void {
   s.round = 0;
   s.doorOpen = false;
   s.enemies = [];
+  s.screams = 0;
   for (const h of s.heroes) {
     if (h.status !== 'inside') h.hp = CONFIG.hero.returnHp;
     h.status = 'ready';

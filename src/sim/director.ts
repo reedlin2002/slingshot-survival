@@ -28,6 +28,8 @@ function roll(s: GameState, rate: number): number {
 
 /** 每輪最後：決定這一輪生什麼 */
 export function direct(s: GameState): void {
+  spawnZombies(s, s.screams);
+  s.screams = 0;
   const t = CONFIG.director.trickle;
   const doorRounds = s.doorOpen ? s.round + 1 - CONFIG.rooms[s.room - 1]!.doorAfter : 0;
   spawnZombies(s, roll(s, t.base + t.perRoom * s.room + t.perDoorRound * doorRounds));

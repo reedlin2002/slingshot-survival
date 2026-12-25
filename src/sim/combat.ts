@@ -1,4 +1,5 @@
 import { CONFIG } from '../config.ts';
+import { distance } from './math.ts';
 import type { Enemy, GameEvent, GameState, Hero, HitSource, HurtSource } from './types.ts';
 
 /** 浮點誤差的容忍值：血剩不到這麼多就當作零 */
@@ -20,17 +21,27 @@ export function isAwake(h: Hero): boolean {
 /** 扣敵人的血，回傳有沒有打死 */
 export function hurtEnemy(s: GameState, e: Enemy, amount: number): boolean {
   if (!isAlive(e)) return false;
-  const shot = s.shot;
-  if (shot) shot.damage += Math.min(e.hp, amount);
+  if (s.shot) s.shot.damage += Math.min(e.hp, amount);
   e.hp -= amount;
   if (isAlive(e)) return false;
+  killEnemy(s, e);
+  return true;
+}
+
+/** 敵人死掉：爆裂者會爆炸，鉤手會放人。只有我方那一發造成的才算擊殺。 */
+export function killEnemy(s: GameState, e: Enemy): void {
   e.hp = 0;
+  const shot = s.shot;
   if (shot) {
     shot.kills++;
     s.stats.kills++;
   }
   emit(s, { t: 'kill', enemy: e.id, kind: e.kind, x: e.x, y: e.y, last: !s.enemies.some(isAlive) });
-  return true;
+  if (e.kind === 'burster') {
+    const b = CONFIG.enemies.burster.blast;
+    s.blasts.push({ x: e.x, y: e.y, ...b, source: 'burster' });
+  }
+  if (e.holding >= 0) freeHero(s, s.heroes[e.holding]!, shot ? s.heroes[shot.who]! : null);
 }
 
 /** 碰撞以外的傷害：多記一筆事件給畫面 */
@@ -38,6 +49,20 @@ export function zapEnemy(s: GameState, e: Enemy, amount: number, source: HitSour
   if (!isAlive(e)) return;
   const dead = hurtEnemy(s, e, amount);
   emit(s, { t: 'zap', enemy: e.id, x: e.x, y: e.y, damage: amount, dead, source });
+}
+
+/** 處理所有排隊的爆炸；爆炸打死爆裂者會再接著爆 */
+export function settleBlasts(s: GameState): void {
+  for (let b = s.blasts.shift(); b; b = s.blasts.shift()) {
+    emit(s, { t: 'blast', x: b.x, y: b.y, radius: b.radius, source: b.source });
+    for (const e of s.enemies) {
+      if (isAlive(e) && distance(e.x, e.y, b.x, b.y) <= b.radius + e.radius) zapEnemy(s, e, b.enemyDamage, 'blast');
+    }
+    if (b.heroDamage <= 0) continue;
+    for (const h of s.heroes) {
+      if (distance(h.x, h.y, b.x, b.y) <= b.radius + CONFIG.hero.radius) hurtHero(s, h, b.heroDamage, 'blast');
+    }
+  }
 }
 
 export function removeDead(s: GameState): void {
@@ -51,6 +76,7 @@ export function hurtHero(s: GameState, h: Hero, amount: number, source: HurtSour
   if (s.shot) s.shot.friendlyDamage += dealt;
   emit(s, { t: 'hurt', who: h.id, damage: amount, source });
   if (h.hp > EPS) return;
+  letGo(s, h);
   h.hp = 0;
   h.status = 'down';
   h.downLeft = CONFIG.hero.downRounds;
@@ -65,6 +91,27 @@ export function healHero(s: GameState, h: Hero, amount: number): void {
   h.hp += healed;
   if (s.shot) s.shot.healed += healed;
   emit(s, { t: 'heal', who: h.id, amount: healed });
+}
+
+/** 抓著這個人的鉤手鬆手，隔幾輪再抓 */
+function letGo(s: GameState, h: Hero): void {
+  for (const e of s.enemies) {
+    if (e.holding !== h.id) continue;
+    e.holding = -1;
+    e.timer = CONFIG.enemies.grappler.regrab;
+    e.timerSince = s.totalRounds;
+  }
+}
+
+/** 被抓的人得救。by 是救他的人；鉤手不是死在我方手上時是 null */
+export function freeHero(s: GameState, h: Hero, by: Hero | null): void {
+  letGo(s, h);
+  h.status = 'ready';
+  if (by) {
+    s.stats.rescues++;
+    if (s.shot) s.shot.rescued++;
+  }
+  emit(s, { t: 'rescue', who: h.id, by: by ? by.id : -1 });
 }
 
 /** 扶起倒地的人 */

@@ -58,6 +58,22 @@ export interface Enemy {
   radius: number;
   hp: number;
   maxHp: number;
+  /** 鉤手：再幾輪會抓人 */
+  timer: number;
+  /** 鉤手：從第幾輪開始倒數（整局累計），同一輪內不扣 */
+  timerSince: number;
+  /** 鉤手：抓著誰，−1 = 沒有 */
+  holding: number;
+}
+
+/** 等著引爆的爆炸。先排隊再一個一個處理，連鎖爆炸才不會亂。 */
+export interface Blast {
+  x: number;
+  y: number;
+  radius: number;
+  enemyDamage: number;
+  heroDamage: number;
+  source: 'burster';
 }
 
 /** 在飛的角色：位置、單位方向、速率 */
@@ -90,8 +106,8 @@ export interface Shot extends Mover {
   entered: boolean;
 }
 
-export type HurtSource = 'bite';
-export type HitSource = 'skill';
+export type HurtSource = 'bite' | 'blast' | 'punch' | 'drain';
+export type HitSource = 'skill' | 'blast';
 
 export type GameEvent =
   | { t: 'room'; room: number }
@@ -110,6 +126,14 @@ export type GameEvent =
   | { t: 'down'; who: number }
   | { t: 'dead'; who: number }
   | { t: 'revive'; who: number; by: number }
+  /** 被抓的人得救；by 是 −1 代表不是我方那一發救的 */
+  | { t: 'rescue'; who: number; by: number }
+  /** 鉤手把人拉過去：from 是原本的位置 */
+  | { t: 'grab'; who: number; enemy: number; fromX: number; fromY: number }
+  | { t: 'scream'; who: number }
+  /** 巨漢把人打飛：from 是原本的位置 */
+  | { t: 'knock'; who: number; enemy: number; fromX: number; fromY: number }
+  | { t: 'blast'; x: number; y: number; radius: number; source: Blast['source'] }
   | { t: 'stop'; who: number }
   | { t: 'enter'; who: number }
   | { t: 'spawn'; enemy: number; kind: EnemyKind }
@@ -143,6 +167,9 @@ export interface GameState {
   enemies: Enemy[];
   nextId: number;
   shot: Shot | null;
+  blasts: Blast[];
+  /** 這一輪的尖叫要多引來幾隻殭屍 */
+  screams: number;
   stats: Stats;
   result: 'win' | 'lose' | null;
   /** 這一步發生的事，給畫面和音效用。每一步開頭清空。 */

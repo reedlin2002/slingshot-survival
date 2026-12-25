@@ -79,6 +79,10 @@ function react(e: GameEvent): void {
     case 'skill':
       fx.ring(e.x, e.y, 10, 90, HERO_COLOR[e.kind]);
       break;
+    case 'blast':
+      fx.ring(e.x, e.y, 10, e.radius, '#ff9d2e', 420, 8);
+      fx.shake(FEEL.shake.heavy);
+      break;
     case 'hurt': {
       const h = state.heroes[e.who]!;
       fx.text(h.x, h.y - 18, `-${Math.round(e.damage)}`, '#ff5a6a');
