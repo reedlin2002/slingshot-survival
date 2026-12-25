@@ -204,6 +204,8 @@ export class Hud {
 
   /** 教學提示；沒有提示的時候，這一條改寫現在的狀況 */
   say(tip: string | null, aiming: boolean): void {
+    // 這一列只放得下一句：關門按鈕最優先，再來是教學
+    if (!this.close.hidden) tip = null;
     this.tip.classList.toggle('on', tip !== null);
     if (tip !== null && this.tip.textContent !== tip) {
       this.tip.textContent = tip;

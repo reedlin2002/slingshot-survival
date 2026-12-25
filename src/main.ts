@@ -39,7 +39,14 @@ const sound = new Sound();
 const TITLE_SHOT: Cine = { eye: [180, 54, 1050], at: [180, 92, 500], fov: 44 };
 const TITLE_SPOTS = [[153, 640], [121, 596], [241, 594], [209, 638]] as const;
 const WIN_SHOT: Cine = { eye: [180, 66, 560], at: [180, 58, 90], fov: 45 };
-const WIN_SPOTS = [[158, 130], [112, 84], [250, 84], [208, 128]] as const;
+/** 合照怎麼站：進門幾個人就用第幾組 */
+const WIN_SPOTS = [
+  [],
+  [[180, 124]],
+  [[142, 116], [218, 116]],
+  [[180, 132], [118, 92], [240, 92]],
+  [[158, 130], [116, 84], [242, 84], [208, 128]],
+] as const;
 
 type Mode = 'title' | 'play' | 'over';
 let mode: Mode = 'title';
@@ -47,7 +54,7 @@ let state: GameState = createGame(newSeed());
 let bot = createBot('expert', state.seed);
 let danger: Forecast | null = null;
 
-stage.setRoom(1, state.seed);
+view.sync(state);
 const faces = portraits(stage);
 const screens = new Screens(faces);
 const hud = new Hud(faces, {
@@ -81,7 +88,7 @@ function showTitle(): void {
   hud.root.classList.add('off');
   view.pose = 'title';
   view.sync(state);
-  view.arrange(TITLE_SPOTS);
+  view.arrange([0, 1, 2, 3], TITLE_SPOTS);
   stage.door = 0;
   stage.film(TITLE_SHOT, true);
   screens.title(saved.best, () => {
@@ -116,9 +123,11 @@ function finish(): void {
     ? []
     : submit({ room: state.room, won: win, kills: state.stats.kills, combo: state.stats.bestCombo, rescues: state.stats.rescues });
   hud.root.classList.add('off');
+  setTimeout(() => mode === 'over' && view.prepare(state, 1), 1400);
   view.pose = win ? 'win' : 'lose';
   if (win) {
-    view.arrange(WIN_SPOTS);
+    const made = state.heroes.filter((h) => h.status === 'inside').map((h) => h.id);
+    view.arrange(made, WIN_SPOTS[made.length]!);
     stage.door = 1;
     stage.film(WIN_SHOT);
   }
@@ -137,6 +146,8 @@ type Grip = 'launch' | 'turn' | 'early';
 let grip: Grip | null = null;
 let pull: Pull | null = null;
 let bulletLeft = 0;
+/** 急轉的教學還剩多久可以放慢，用完或學會就不再出現 */
+let lessonLeft = FEEL.lesson.ms;
 
 function letGo(): void {
   grip = null;
@@ -282,8 +293,11 @@ function react(e: GameEvent): void {
       stage.door = 0;
       hud.root.classList.remove('off');
       return;
-    case 'offer':
+    case 'offer': {
       hud.root.classList.add('off');
+      // 卡片的動畫播完再蓋下一間；手快的人已經選好走進去了，就不用蓋
+      const next = state.room + 1;
+      setTimeout(() => state.phase === 'pick' && view.prepare(state, next), 650);
       screens.pick(state, (i) => {
         sound.click();
         setTimeout(() => {
@@ -292,6 +306,7 @@ function react(e: GameEvent): void {
         }, 260);
       });
       return;
+    }
     case 'over':
       endIn = 1100;
       return;
@@ -345,7 +360,7 @@ function aimNow(): AimView | null {
 
 function tipNow(): string | null {
   if (mode !== 'play' || auto || state.room !== 1) return null;
-  if (state.phase === 'shot') return !learned.turn && canTurn(state) && state.round > 0 ? TIPS.turn : null;
+  if (state.phase === 'shot') return !pull && !learned.turn && canTurn(state) && state.round > 0 ? TIPS.turn : null;
   if (state.phase !== 'aim') return null;
   if (!learned.launch) return TIPS.launch;
   if (pull) return null;
@@ -372,8 +387,14 @@ function frame(now: number): void {
       letGo();
     } else if (bulletLeft <= 0) release(pull);
   } else if (grip === 'early' && state.phase === 'aim') grip = 'launch';
+  const lesson = lessonLeft > 0 && grip === null && tipNow() === TIPS.turn;
+  if (lesson) lessonLeft -= dt;
   const ease = (rate: number) => 1 - Math.exp((-dt / 1000) * rate);
-  clock.bullet += ((bullet ? FEEL.bullet.rate : 1) - clock.bullet) * ease(bullet ? 34 : 22);
+  clock.bullet += ((bullet ? FEEL.bullet.rate : lesson ? FEEL.lesson.rate : 1) - clock.bullet) * ease(bullet ? 34 : lesson ? 9 : 22);
+
+  const shot = state.shot;
+  const idle = shot !== null && !shot.done && shot.turns === 0 && shot.speed < FEEL.coast.below;
+  clock.coast += ((idle ? FEEL.coast.rate : 1) - clock.coast) * ease(idle ? 5 : 30);
 
   if (mode === 'play') {
     if (auto && !clock.paused) autopilot(dt);
@@ -381,7 +402,7 @@ function frame(now: number): void {
     const aim = aimNow();
     if (grip === 'launch' && pull) sound.creak(Math.min(1, pull.length / FEEL.dragFull));
     camera(bullet, dt);
-    view.frame(state, clock.alpha, fxMs, aim, danger);
+    view.frame(state, clock.alpha, fxMs, aim, danger, lesson);
     hud.update(state, { street: stage.theme.name, danger, bullet, left: bulletLeft / FEEL.bullet.ms }, dt);
     hud.say(tipNow(), pull !== null);
     sound.mood(moodOf(state), state.room);
@@ -392,7 +413,7 @@ function frame(now: number): void {
   }
 
   const post = stage.post.uniforms;
-  post.uFocus.value += ((bullet ? 1 : 0) - post.uFocus.value) * ease(14);
+  post.uFocus.value += ((bullet ? 1 : lesson ? 0.7 : 0) - post.uFocus.value) * ease(14);
   post.uGray.value += ((mode === 'over' && state.result === 'lose' ? 0.85 : 0) - post.uGray.value) * ease(3);
   const alarm = mode === 'play' && (state.director.hordeAt > 0 || state.heroes.some((h) => h.status === 'grabbed'));
   post.uDanger.value += ((alarm ? 0.5 + 0.35 * Math.sin(time * 5) : 0) - post.uDanger.value) * ease(6);

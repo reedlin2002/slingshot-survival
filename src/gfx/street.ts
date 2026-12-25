@@ -132,6 +132,8 @@ function cable(k: Kit, a: V3, b: V3, sag: number, thick = 0.8): void {
 
 export interface Street {
   group: THREE.Group;
+  /** 招牌的貼圖 */
+  signs: THREE.Texture;
   /** 鐵捲門：0 = 關、1 = 全開 */
   setDoor(open: number): void;
   /** 安全屋招牌的顏色 */
@@ -196,6 +198,7 @@ export function buildStreet(theme: Theme, obstacles: Obstacle[], seed: number): 
     light: paintLight(glows),
     street: {
       group,
+      signs: map,
       setDoor(open) {
         shutter.scale.y = Math.max(0.05, 1 - open);
       },

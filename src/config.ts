@@ -170,8 +170,8 @@ export const CONFIG = {
       firstGrab: 2,
       regrab: 3,
       /** 被抓的人每輪扣幾滴血、尖叫多引來幾隻殭屍 */
-      drain: 30,
-      scream: 8,
+      drain: 35,
+      scream: 11,
     },
     giant: {
       radius: 34,
@@ -299,9 +299,9 @@ export const CONFIG = {
   pace: {
     settle: 0.12,
     skip: 0.7,
-    move: 0.42,
-    act: 0.4,
-    spawn: 0.3,
+    move: 0.36,
+    act: 0.32,
+    spawn: 0.26,
     clear: 0.9,
   },
 };
@@ -345,11 +345,17 @@ export const FEEL = {
   /** 飛行中按住：時間放慢到幾倍、最多撐多久（毫秒） */
   bullet: { rate: 0.03, ms: 2800 },
 
+  /** 還沒轉過的人：第二發飛到一半先放慢這麼多，看得到提示、來得及試（毫秒） */
+  lesson: { rate: 0.07, ms: 3000 },
+
+  /** 急轉用完、速度又掉到 below 以下：剩下那段快轉，不用乾等他停下來 */
+  coast: { below: 330, rate: 2.2 },
+
   /** 救到人、最後一擊：時間放慢到幾倍、多久（毫秒） */
   slowmo: { rate: 0.2, ms: 620 },
 
   /** ?autoplay=1 的倍速，和三選一停多久給人看（毫秒） */
-  autoplay: { speed: 6, pickMs: 900 },
+  autoplay: { speed: 8, pickMs: 900 },
 
   /** 一幀超過幾毫秒就降解析度 */
   slowFrame: 24,

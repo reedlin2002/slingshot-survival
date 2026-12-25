@@ -20,6 +20,34 @@ interface Lamp {
   max: number;
 }
 
+/** 蓋好的一條街，還沒放上場 */
+interface Built {
+  room: number;
+  street: Street;
+  road: THREE.Texture;
+  wet: THREE.Texture;
+  light: THREE.Texture;
+}
+
+function build(room: number, seed: number): Built {
+  const t = themeOf(room);
+  const { street, light } = buildStreet(t, CONFIG.rooms[room - 1]!.obstacles, seed);
+  return {
+    room,
+    street,
+    road: texture(paintRoad(t, seed), { aniso: 8 }),
+    wet: texture(paintWet(seed), { srgb: false }),
+    light: texture(light, { srgb: false }),
+  };
+}
+
+/** 拆掉一條街，把顯示卡的記憶體還回去 */
+function tearDown(b: Built | null): void {
+  if (!b) return;
+  b.street.dispose();
+  for (const t of [b.road, b.wet, b.light]) t.dispose();
+}
+
 /** 影子：把所有會擋光的東西沿著光的方向壓扁，從正上方畫成一張圖。R = 主光、G = 門口的光 */
 function shadowMaterial(door: boolean): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
@@ -68,7 +96,6 @@ export class Stage {
   readonly camera = new THREE.PerspectiveCamera(FOV, 0.5, 60, 4200);
   readonly post = new Post();
   theme: Theme = themeOf(1);
-  street: Street | null = null;
 
   /** 門開多少 0–1 */
   door = 0;
@@ -84,7 +111,8 @@ export class Stage {
   private readonly shadowKey = shadowMaterial(false);
   private readonly shadowDoor = shadowMaterial(true);
   private readonly lamps: Lamp[] = [];
-  private roads: THREE.Texture[] = [];
+  private now: Built | null = null;
+  private next: Built | null = null;
 
   private width = 1;
   private height = 1;
@@ -117,25 +145,30 @@ export class Stage {
     groundUniforms.uShadow.value = this.shadow.texture;
   }
 
+  /** 先把下一條街蓋好、貼圖傳到顯示卡，換過去的時候才不會卡一下 */
+  prepare(room: number, seed: number): void {
+    if (this.next?.room === room) return;
+    tearDown(this.next);
+    this.next = build(room, seed);
+    for (const t of [this.next.road, this.next.wet, this.next.light, this.next.street.signs]) this.renderer.initTexture(t);
+  }
+
   /** 換一條街 */
   setRoom(room: number, seed: number): void {
     const t = themeOf(room);
     this.theme = t;
-    if (this.street) {
-      this.root.remove(this.street.group);
-      this.street.dispose();
+    if (this.now) this.root.remove(this.now.street.group);
+    tearDown(this.now);
+    if (this.next?.room !== room) {
+      tearDown(this.next);
+      this.next = build(room, seed);
     }
-    const { street, light } = buildStreet(t, CONFIG.rooms[room - 1]!.obstacles, seed);
-    this.street = street;
-    this.root.add(street.group);
-    this.roads.forEach((r) => r.dispose());
-    const road = texture(paintRoad(t, seed), { aniso: 8 });
-    const wet = texture(paintWet(seed), { srgb: false });
-    const map = texture(light, { srgb: false });
-    this.roads = [road, wet, map];
-    groundUniforms.uRoad.value = road;
-    groundUniforms.uWet.value = wet;
-    world.uLightMap.value = map;
+    this.now = this.next;
+    this.next = null;
+    this.root.add(this.now.street.group);
+    groundUniforms.uRoad.value = this.now.road;
+    groundUniforms.uWet.value = this.now.wet;
+    world.uLightMap.value = this.now.light;
     world.uKey.value.setRGB(...t.key);
     world.uShade.value.setRGB(...t.shade);
     world.uRim.value.setRGB(...t.rim);
@@ -151,6 +184,12 @@ export class Stage {
     this.renderer.setSize(w, h, false);
     const pw = Math.round(w * ratio);
     const ph = Math.round(h * ratio);
+    // 像素夠密的時候鋸齒本來就不明顯，抗鋸齒少做一半
+    const samples = ratio > 1.5 ? 2 : 4;
+    if (this.main.samples !== samples) {
+      this.main.samples = samples;
+      this.main.dispose();
+    }
     this.main.setSize(pw, ph);
     this.mirror.setSize(pw >> 1, ph >> 1);
     this.post.resize(pw, ph);
@@ -287,9 +326,9 @@ export class Stage {
     this.zoom += (this.zoomTo - this.zoom) * ease(6);
     groundUniforms.uDoor.value += (this.door - groundUniforms.uDoor.value) * ease(3.4);
     const open = groundUniforms.uDoor.value;
-    this.street?.setDoor(open);
+    this.now?.street.setDoor(open);
     // 招牌：關著是紅的，開了變暖黃
-    this.street?.setSafe(this.sign.setRGB(1, 0.2 + 0.5 * open, 0.25 - 0.07 * open));
+    this.now?.street.setSafe(this.sign.setRGB(1, 0.2 + 0.5 * open, 0.25 - 0.07 * open));
     const slide = ms / 1100;
     this.cineMix += Math.max(-slide, Math.min(slide, this.cineTo - this.cineMix));
     this.aim(time);

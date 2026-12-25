@@ -11,7 +11,9 @@ export class Clock {
   speed = 1;
   /** 子彈時間：1 = 正常，越小越慢。每一幀由外面決定。 */
   bullet = 1;
-  /** 整個停住，截圖用 */
+  /** 快轉幾倍：飛行快停下來、沒事可做的時候 */
+  coast = 1;
+  /** 規則停住、動畫照跑，拍照用：等數字飄完、殭屍走進場，才是瞄準時真正看到的樣子 */
   paused = false;
 
   private freezeMs = 0;
@@ -43,7 +45,7 @@ export class Clock {
 
   /** 推進 dt 毫秒真實時間，該走一步就呼叫 step。回傳特效該前進多少毫秒。 */
   advance(dt: number, step: () => void): number {
-    if (this.paused) return 0;
+    if (this.paused) return dt;
     let left = dt;
     let fx = 0;
     while (left > 1e-6) {
@@ -54,7 +56,7 @@ export class Clock {
         continue;
       }
       const slow = this.slowMs > 0;
-      const show = (slow ? this.slowRate : 1) * this.bullet;
+      const show = (slow ? this.slowRate : this.coast) * this.bullet;
       const rate = show * this.speed;
       let used = Math.min(left, (STEP_MS - this.acc) / rate);
       if (slow) used = Math.min(used, this.slowMs);
@@ -77,5 +79,6 @@ export class Clock {
     this.slowMs = 0;
     this.acc = 0;
     this.bullet = 1;
+    this.coast = 1;
   }
 }

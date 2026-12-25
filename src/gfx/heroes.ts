@@ -1,5 +1,5 @@
 import type { HeroKind } from '../config.ts';
-import { Kit, type Paint } from './kit.ts';
+import { FineKit, type Kit, type Paint } from './kit.ts';
 import type { RigDef } from './rig.ts';
 
 /**
@@ -26,7 +26,7 @@ const NECK = 14;
 /** 兩顆大眼睛加眉毛，獨立一個部位才能眨眼 */
 function eyes(opts: { x?: number; y?: number; z?: number; size?: number; brow?: Paint; tilt?: number } = {}): Kit {
   const { x = 4.4, y = 0, z = 10.4, size = 2.8, brow = INK, tilt = 0.22 } = opts;
-  const k = new Kit();
+  const k = new FineKit();
   for (const s of [-1, 1]) {
     k.ball(size, INK, { at: [s * x, y, z], scale: [0.72, 1.18, 0.42] }, 10);
     k.ball(size * 0.36, { c: 0xffffff, glow: 0.8 }, { at: [s * x + 0.8, y + 1.5, z + 1.05] }, 6);
@@ -64,12 +64,12 @@ function boxer(): RigDef {
   return rig({
     shoulder: 11.2,
     leg: () =>
-      new Kit()
+      new FineKit()
         .pill(3.7, 4, skin, { at: [0, -4, 0] })
         .tube(4.2, 4.4, 3.4, red, { at: [0, -6.2, 0] })
         .box(8, 5.4, 11.5, WHITE, { at: [0, -8.4, 1.6] }, 0.38)
         .box(8.4, 1.6, 12, red, { at: [0, -10.2, 1.6] }, 0.3),
-    body: new Kit()
+    body: new FineKit()
       .tube(7.6, 9.4, 8, gold, { at: [0, 0.6, 0], scale: [1.12, 1, 0.92] }, 14)
       .box(2.2, 7, 1, red, { at: [-9.4, 0, 0], rot: [0, Math.PI / 2, 0] }, 0.2)
       .box(2.2, 7, 1, red, { at: [9.4, 0, 0], rot: [0, Math.PI / 2, 0] }, 0.2)
@@ -79,7 +79,7 @@ function boxer(): RigDef {
       .ball(4.8, skin, { at: [-10.4, 11.4, 0] })
       .ball(4.8, skin, { at: [10.4, 11.4, 0] })
       .tube(4, 4.6, 4, skin, { at: [0, 15, 0] }),
-    head: new Kit()
+    head: new FineKit()
       .ball(11.6, skin, { at: [0, 9.4, 0], scale: [1.05, 0.98, 1] }, 18)
       .shell(12.9, 0, 0.36, red, { at: [0, 9.7, -0.2], scale: [1.07, 1.02, 1.05] })
       .shell(12.8, 0.3, 0.74, red, { at: [0, 9.6, -0.4], scale: [1.07, 1.02, 1.05] }, [0.5, 1])
@@ -92,7 +92,7 @@ function boxer(): RigDef {
       .box(5.6, 2.3, 1, WHITE, { at: [6, 5.4, 9.6], rot: [0, 0.55, 0.5] }, 0.3),
     eyes: eyes({ tilt: 0.34, size: 2.7 }),
     arm: (s) =>
-      new Kit()
+      new FineKit()
         .pill(3.2, 4, skin, { at: [0, -3, 0] })
         .tube(4.6, 5, 3.8, WHITE, { at: [0, -6.2, 0] })
         .ball(7.4, red, { at: [0, -11.4, 0.8], scale: [1, 1.05, 1.16] }, 16)
@@ -111,11 +111,11 @@ function courier(): RigDef {
     shoulder: 8.8,
     hip: 3.9,
     leg: () =>
-      new Kit()
+      new FineKit()
         .pill(3.2, 5, { c: 0x202447 }, { at: [0, -4, 0] })
         .box(6.8, 5, 11, teal, { at: [0, -8.6, 1.8] }, 0.4)
         .box(7.2, 1.7, 11.6, lime, { at: [0, -10.2, 1.8] }, 0.3),
-    body: new Kit()
+    body: new FineKit()
       .pill(6.9, 6, teal, { at: [0, 6, 0], scale: [1.12, 0.95, 0.9] }, 12)
       .tube(7.8, 7.9, 1.8, lime, { at: [0, 5, 0], scale: [1.02, 1, 0.84] }, 14)
       .tube(6.6, 7.2, 3.4, { c: 0x202447 }, { at: [0, -0.4, 0], scale: [1.1, 1, 0.9] })
@@ -127,7 +127,7 @@ function courier(): RigDef {
       .box(21.6, 1.4, 15.6, lime, { at: [0, 3.2, -13.6] }, 0.2)
       .slab(bolt, 1.2, { c: 0xe6ff6a, glow: 2.2 }, { at: [0, 19.6, -13.2], rot: [-Math.PI / 2, 0, 0], scale: [1.05, 1.05, 1] })
       .slab(bolt, 1.2, { c: 0xe6ff6a, glow: 2.2 }, { at: [0, 10.4, -21], rot: [0, Math.PI, 0], scale: [1.15, 1.15, 1] }),
-    head: new Kit()
+    head: new FineKit()
       .ball(10.9, skin, { at: [0, 8.8, 0], scale: [1.03, 1, 1] }, 18)
       .shell(13, 0, 0.47, teal, { at: [0, 9.8, -0.2], scale: [1.05, 1.04, 1.08] }, [0, 1], 22)
       .shell(12.9, 0.4, 0.72, teal, { at: [0, 9.8, -0.3], scale: [1.05, 1.02, 1.06] }, [0.5, 1])
@@ -139,7 +139,7 @@ function courier(): RigDef {
       .box(4.6, 1.4, 1.2, { c: 0x5a1f2a }, { at: [-0.8, 2.8, 9.8], rot: [0.25, 0, -0.14] }, 0.4),
     eyes: eyes({ y: -1.6, size: 2.7, tilt: 0.05, brow: { c: 0x4a2a1c } }),
     arm: () =>
-      new Kit()
+      new FineKit()
         .pill(3, 6, teal, { at: [0, -4, 0] })
         .tube(3.5, 3.5, 1.6, lime, { at: [0, -6.6, 0] })
         .ball(3.9, { c: 0x202447, gloss: 0.4 }, { at: [0, -10, 0.4] }, 10),
@@ -157,12 +157,12 @@ function worker(): RigDef {
     shoulder: 12.4,
     hip: 5.2,
     leg: () =>
-      new Kit()
+      new FineKit()
         .pill(4.4, 3.6, { c: 0x2a3358 }, { at: [0, -4, 0] })
         .box(9.4, 6, 12.5, { c: 0x7a4524 }, { at: [0, -8, 1.6] }, 0.34)
         .box(9.8, 1.8, 13, INK, { at: [0, -10.1, 1.6] }, 0.3),
-    body: new Kit()
-      .box(23, 16, 15, orange, { at: [0, 6.6, 0] }, 0.42, 3)
+    body: new FineKit()
+      .box(23, 16, 15, orange, { at: [0, 6.6, 0] }, 0.42)
       .box(23.8, 2.6, 15.8, tape, { at: [0, 4.4, 0] }, 0.4)
       .box(3.2, 15, 16, tape, { at: [-6, 8, 0] }, 0.3)
       .box(3.2, 15, 16, tape, { at: [6, 8, 0] }, 0.3)
@@ -171,7 +171,7 @@ function worker(): RigDef {
       .box(5, 4, 2, STEEL, { at: [0, -0.6, 8.2] }, 0.3)
       .ball(5.6, shirt, { at: [-11.4, 11.2, 0] })
       .ball(5.6, shirt, { at: [11.4, 11.2, 0] }),
-    head: new Kit()
+    head: new FineKit()
       .ball(11.4, skin, { at: [0, 8.6, 0], scale: [1.1, 0.95, 1] }, 18)
       .shell(12, 0.56, 1, beard, { at: [0, 8.8, 0.5], scale: [1.1, 1.05, 1.03] })
       .ball(6.6, beard, { at: [0, 0.8, 6.6], scale: [1.2, 0.9, 0.8] }, 12)
@@ -186,7 +186,7 @@ function worker(): RigDef {
       .ball(3, { c: 0xfff4c8, glow: 4 }, { at: [0, 17, 14.8], scale: [1, 1, 0.5] }, 10),
     eyes: eyes({ y: -0.6, x: 4.8, z: 10.9, size: 2.4, brow: beard, tilt: 0.12 }),
     arm: (s) => {
-      const k = new Kit()
+      const k = new FineKit()
         .pill(4, 5, shirt, { at: [0, -3.6, 0] })
         .pill(3.5, 2, skin, { at: [0, -8, 0] })
         .ball(5, { c: 0xe0b070 }, { at: [0, -12, 0.6] }, 12);
@@ -212,11 +212,11 @@ function nurse(): RigDef {
     shoulder: 8.4,
     hip: 3.6,
     leg: () =>
-      new Kit()
+      new FineKit()
         .pill(3, 5, pink, { at: [0, -4, 0] })
         .box(6.6, 4.8, 10.4, WHITE, { at: [0, -8.6, 1.6] }, 0.42)
         .box(6.9, 1.6, 10.8, pink, { at: [0, -10.2, 1.6] }, 0.3),
-    body: new Kit()
+    body: new FineKit()
       .tube(6.4, 12.6, 14, coat, { at: [0, 3.6, 0], scale: [1.04, 1, 0.92] }, 16)
       .tube(12.7, 13, 1.8, pink, { at: [0, -3, 0], scale: [1.04, 1, 0.92] }, 16)
       .pill(6.4, 3, coat, { at: [0, 9, 0], scale: [1.12, 0.95, 0.9] }, 12)
@@ -227,7 +227,7 @@ function nurse(): RigDef {
       .box(15, 13, 8, pink, { at: [0, 8.4, -10.4] }, 0.28)
       .slab(plus, 1.2, mint, { at: [0, 8.6, -14.2], rot: [0, Math.PI, 0] })
       .slab(plus, 1.2, mint, { at: [0, 14.6, -10.4], rot: [-Math.PI / 2, 0, 0], scale: [0.72, 0.72, 1] }),
-    head: new Kit()
+    head: new FineKit()
       .ball(11.2, skin, { at: [0, 9, 0], scale: [1.03, 0.98, 1] }, 18)
       .shell(12.4, 0, 0.4, hair, { at: [0, 9.6, -0.4], scale: [1.07, 1.04, 1.06] })
       .shell(12.6, 0.28, 0.76, hair, { at: [0, 9.4, -0.6], scale: [1.08, 1.04, 1.06] }, [0.45, 1.05])
@@ -239,7 +239,7 @@ function nurse(): RigDef {
       .shell(11.9, 0.5, 0.82, { c: 0xbdf5ff }, { at: [0, 9.2, 0.3], scale: [1.02, 1, 1.02] }, [0.1, 0.4]),
     eyes: eyes({ y: 0.6, size: 2.9, tilt: -0.08, brow: hair }),
     arm: () =>
-      new Kit()
+      new FineKit()
         .pill(3.1, 5, coat, { at: [0, -3.6, 0] })
         .tube(3.6, 3.7, 1.7, pink, { at: [0, -7, 0] })
         .ball(3.6, skin, { at: [0, -9.6, 0.3] }, 10)

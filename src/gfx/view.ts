@@ -131,6 +131,11 @@ export class View {
     return { x: a.px + (a.x - a.px) * alpha, y: a.py + (a.y - a.py) * alpha };
   }
 
+  /** 趁玩家在看別的畫面，先把這一間的街景蓋好 */
+  prepare(s: GameState, room: number): void {
+    if (room !== this.room) this.stage.prepare(room, s.seed + room * 13);
+  }
+
   /** 換場景、整局重來 */
   sync(s: GameState): void {
     if (s.room !== this.room) {
@@ -467,14 +472,14 @@ export class View {
   }
 
   /** 每一幀：擺姿勢、畫標記、送出去 */
-  frame(s: GameState, alpha: number, ms: number, aim: AimView | null, danger: Forecast | null): void {
+  frame(s: GameState, alpha: number, ms: number, aim: AimView | null, danger: Forecast | null, lesson = false): void {
     this.time += ms / 1000;
     const pools = [...Object.values(this.heroes), ...Object.values(this.undead), ...Object.values(this.props), this.links];
     pools.forEach((p) => p.begin());
     const hit = new Set(aim?.preview?.enemies ?? []);
     const doomed = new Set(aim?.preview?.deaths ?? []);
     s.heroes.forEach((h, i) => this.drawHero(s, h, this.hero[i]!, alpha, ms, aim, danger));
-    // 通關的合照只留四個人
+    // 通關合照只拍人
     if (this.pose !== 'win') {
       for (const e of s.enemies) {
         const a = this.foes.get(e.id);
@@ -483,6 +488,7 @@ export class View {
       this.drawCorpses(ms);
       this.drawProps(s, ms);
       this.drawMarks(s, aim);
+      if (lesson && s.shot) this.drawLesson(s.shot.x, s.shot.y);
     }
     pools.forEach((p) => p.end());
     this.fx.update(ms);
@@ -504,7 +510,8 @@ export class View {
   }
 
   private drawHero(s: GameState, h: Hero, a: Actor, alpha: number, ms: number, aim: AimView | null, danger: Forecast | null): void {
-    if (h.status === 'inside' && this.pose === 'play') return;
+    // 場上看不到已經進門的人；通關合照反過來，只拍有進門的
+    if (h.status === 'inside' ? this.pose === 'play' : this.pose === 'win') return;
     const { fx, stage } = this;
     const pool = this.heroes[h.kind];
     const pose = this.poses.get(pool)!;
@@ -620,7 +627,7 @@ export class View {
       fx.top.push({ x: x + 17, y: 50, z, w: 15 * p, h: 15 * p, cell: CELL.plus, color: tone('#ffffff'), boost: 1.3, lift: 61 });
     } else if (h.status === 'grabbed') {
       const p = 1 + 0.14 * Math.sin(t * 9);
-      fx.top.push({ x, y: 80, z, w: 28 * p, h: 28 * p, cell: CELL.lock, color: tone('#ff7df5'), boost: 1.5, lift: 60 });
+      fx.top.push({ x, y: 108, z, w: 24 * p, h: 24 * p, cell: CELL.lock, color: tone('#ff7df5'), boost: 1.5, lift: 60 });
     }
     // 下一次敵人行動會受的傷
     const pain = danger?.hurts[h.id] ?? 0;
@@ -888,13 +895,26 @@ export class View {
     } else stage.aura(1, 0, -500, 0, 1, tone('#000000'), 0);
   }
 
+  /** 教急轉：身邊一圈往外推的箭頭，意思是「現在可以往任何方向轉」。時間放慢了，所以用真實時間動 */
+  private drawLesson(x: number, z: number): void {
+    const t = performance.now() / 1000;
+    const { floor } = this.fx;
+    floor.push({ x, y: 1.6, z, w: 96, h: 96, rot: t * 0.9, cell: CELL.dash, mode: 1, color: tone('#29e3ff'), boost: 2.6, add: 1 });
+    for (let i = 0; i < 8; i++) {
+      const dir = (i / 8) * Math.PI * 2;
+      const k = (t * 1.4 + (i % 2) * 0.5) % 1;
+      const r = 54 + k * 26;
+      floor.push({ x: x + Math.cos(dir) * r, y: 1.7, z: z + Math.sin(dir) * r, w: 20, h: 20, rot: -dir, cell: CELL.chevron, mode: 1, color: tone('#ffffff'), boost: 2.4, add: 0.6, a: Math.sin(k * Math.PI) });
+    }
+  }
+
   private drawAim(s: GameState, aim: AimView): void {
     const { fx } = this;
     const t = this.time;
     const color = HERO_COLOR[s.heroes[aim.who]!.kind];
     // 橡皮筋：從人往後拉
-    const bx = aim.x - Math.cos(aim.angle) * (18 + aim.pull * 34);
-    const bz = aim.y - Math.sin(aim.angle) * (18 + aim.pull * 34);
+    const bx = aim.x - Math.cos(aim.angle) * (18 + aim.pull * 22);
+    const bz = aim.y - Math.sin(aim.angle) * (18 + aim.pull * 22);
     const len = Math.hypot(bx - aim.x, bz - aim.y);
     fx.floor.push({ x: (bx + aim.x) / 2, y: 1.4, z: (bz + aim.y) / 2, w: len, h: 9 * (1.2 - aim.pull * 0.6), rot: -aim.angle, cell: CELL.solid, mode: 1, color: tone(aim.ready ? color : '#8a80ac'), a: 0.75, boost: 1.6 });
     fx.floor.push({ x: bx, y: 1.6, z: bz, w: 20, h: 20, cell: CELL.dot, mode: 1, color: tone(aim.ready ? '#ffffff' : '#8a80ac'), boost: 1.5 });
@@ -922,11 +942,12 @@ export class View {
     }
   }
 
-  /** 標題和結算用：四個人站到指定的位置，地上清乾淨 */
-  arrange(spots: readonly (readonly [number, number])[]): void {
+  /** 標題和結算用：這些人依序站到指定的位置，地上清乾淨 */
+  arrange(who: readonly number[], spots: readonly (readonly [number, number])[]): void {
     this.fx.clear();
-    spots.forEach(([x, z], i) => {
-      const a = this.hero[i]!;
+    who.forEach((id, i) => {
+      const [x, z] = spots[i]!;
+      const a = this.hero[id]!;
       a.px = a.x = x;
       a.py = a.y = z;
       a.yaw = 0;

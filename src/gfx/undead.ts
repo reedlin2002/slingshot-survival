@@ -1,4 +1,4 @@
-import { Kit, type Paint } from './kit.ts';
+import { FineKit, type Kit, type Paint } from './kit.ts';
 import type { RigDef } from './rig.ts';
 
 /** 敵人的模型。眼睛都會發光，再暗也找得到。 */
@@ -28,7 +28,7 @@ function face(k: Kit, skin: Paint, r: number): Kit {
 }
 
 function eyes(r: number): Kit {
-  return new Kit()
+  return new FineKit()
     .ball(r * 0.3, EYE, { at: [-r * 0.42, 0, r * 0.84], scale: [1, 1.1, 0.5] }, 10)
     .ball(r * 0.21, EYE, { at: [r * 0.42, r * 0.06, r * 0.88], scale: [1, 1.1, 0.5] }, 10)
     .ball(r * 0.08, INK, { at: [-r * 0.36, -r * 0.03, r * 1.01] }, 6)
@@ -38,19 +38,19 @@ function eyes(r: number): Kit {
 function zombie(o: { skin: number; body: (k: Kit, skin: Paint) => Kit; head: (k: Kit, skin: Paint) => Kit; sleeve: Paint; leg: (k: Kit, skin: Paint, side: number) => Kit }): RigDef {
   const skin: Paint = { c: o.skin };
   const arm = (side: number) =>
-    new Kit()
+    new FineKit()
       .pill(2.8, 4, o.sleeve, { at: [0, -2.6, 0] }, 8)
       .pill(2.4, 5, skin, { at: [0, -7.4, 0] }, 8)
       .ball(3.4, skin, { at: [0, -12, 0.3] }, 8)
-      .box(1.3, 4, 1.3, skin, { at: [side * 1.8, -14.6, 1], rot: [0.4, 0, side * 0.3] }, 0.4, 1)
-      .box(1.3, 4.2, 1.3, skin, { at: [0, -15, 1.2], rot: [0.4, 0, 0] }, 0.4, 1)
-      .box(1.3, 4, 1.3, skin, { at: [side * -1.8, -14.6, 1], rot: [0.4, 0, side * -0.3] }, 0.4, 1)
+      .box(1.3, 4, 1.3, skin, { at: [side * 1.8, -14.6, 1], rot: [0.4, 0, side * 0.3] }, 0.4)
+      .box(1.3, 4.2, 1.3, skin, { at: [0, -15, 1.2], rot: [0.4, 0, 0] }, 0.4)
+      .box(1.3, 4, 1.3, skin, { at: [side * -1.8, -14.6, 1], rot: [0.4, 0, side * -0.3] }, 0.4)
       .build();
   return {
-    legL: { geo: o.leg(new Kit(), skin, -1).build(), pivot: [-3.8, HIP, 0] },
-    legR: { geo: o.leg(new Kit(), skin, 1).build(), pivot: [3.8, HIP, 0] },
-    body: { geo: o.body(new Kit(), skin).build(), pivot: [0, HIP, 0] },
-    head: { geo: o.head(face(new Kit(), skin, 10.2), skin).build(), pivot: [0, NECK, 1.5], parent: 'body' },
+    legL: { geo: o.leg(new FineKit(), skin, -1).build(), pivot: [-3.8, HIP, 0] },
+    legR: { geo: o.leg(new FineKit(), skin, 1).build(), pivot: [3.8, HIP, 0] },
+    body: { geo: o.body(new FineKit(), skin).build(), pivot: [0, HIP, 0] },
+    head: { geo: o.head(face(new FineKit(), skin, 10.2), skin).build(), pivot: [0, NECK, 1.5], parent: 'body' },
     eyes: { geo: eyes(10.2).build(), pivot: [0, 9.6, 0], parent: 'head' },
     armL: { geo: arm(-1), pivot: [-7.8, 9.6, 1], parent: 'body' },
     armR: { geo: arm(1), pivot: [7.8, 9.6, 1], parent: 'body' },
@@ -78,7 +78,7 @@ function office(): RigDef {
     leg: (k, _skin, side) =>
       k
         .pill(2.9, 4.6, { c: 0x2a2c48 }, { at: [0, -3.6, 0] }, 8)
-        .box(5.6, 3.8, 9, side < 0 ? INK : { c: 0x6fbf73 }, { at: [0, -8, 1.4] }, 0.4, 1),
+        .box(5.6, 3.8, 9, side < 0 ? INK : { c: 0x6fbf73 }, { at: [0, -8, 1.4] }, 0.4),
   });
 }
 
@@ -105,9 +105,9 @@ function uncle(): RigDef {
     leg: (k, skin) =>
       k
         .pill(2.8, 4.8, skin, { at: [0, -3.6, 0] }, 8)
-        .box(5.6, 2.6, 8.6, skin, { at: [0, -7.6, 1.6] }, 0.42, 1)
-        .box(7, 1.7, 11, WHITE_SOLE, { at: [0, -9.2, 1.8] }, 0.3, 1)
-        .box(7.4, 2.4, 3.6, { c: 0x2f7dff, glow: 0.25 }, { at: [0, -7.4, 3.4] }, 0.42, 1),
+        .box(5.6, 2.6, 8.6, skin, { at: [0, -7.6, 1.6] }, 0.42)
+        .box(7, 1.7, 11, WHITE_SOLE, { at: [0, -9.2, 1.8] }, 0.3)
+        .box(7.4, 2.4, 3.6, { c: 0x2f7dff, glow: 0.25 }, { at: [0, -7.4, 3.4] }, 0.42),
   });
 }
 
@@ -133,7 +133,7 @@ function vendor(): RigDef {
     leg: (k) =>
       k
         .pill(2.9, 4.6, { c: 0x3a2c58 }, { at: [0, -3.6, 0] }, 8)
-        .box(6, 4.6, 9, { c: 0x2ec4a0 }, { at: [0, -7.7, 1.4] }, 0.4, 1),
+        .box(6, 4.6, 9, { c: 0x2ec4a0 }, { at: [0, -7.7, 1.4] }, 0.4),
   });
 }
 
@@ -141,7 +141,7 @@ function vendor(): RigDef {
 function burster(): RigDef {
   const skin: Paint = { c: 0x9a4bc8, gloss: 0.6 };
   const hot: Paint = { c: 0xff8a1f, glow: 2.6 };
-  const k = new Kit().ball(16, skin, { at: [0, 15, 0], scale: [1.06, 1, 1.02] }, 20);
+  const k = new FineKit().ball(16, skin, { at: [0, 15, 0], scale: [1.06, 1, 1.02] }, 20);
   // 皮膚裂開，裡面在發光
   for (const [x, y, z, r] of [
     [0, 17, 13.6, 4.6], [-9, 22, 9, 3.6], [9.6, 20, 9, 4], [-12.8, 12, 8, 3], [7.6, 9.4, 13, 3.4], [-5, 8, 14, 2.6],
@@ -151,13 +151,13 @@ function burster(): RigDef {
   }
   const limb = (len: number, foot: boolean) =>
     foot
-      ? new Kit().pill(3.8, len, skin, { at: [0, -2.4, 0] }, 8).box(7.4, 4, 9.6, skin, { at: [0, -5, 1.4] }, 0.42, 1).build()
-      : new Kit().pill(3, len, skin, { at: [0, -3.6, 0] }, 8).ball(3.6, skin, { at: [0, -8, 0] }, 8).build();
+      ? new FineKit().pill(3.8, len, skin, { at: [0, -2.4, 0] }, 8).box(7.4, 4, 9.6, skin, { at: [0, -5, 1.4] }, 0.42).build()
+      : new FineKit().pill(3, len, skin, { at: [0, -3.6, 0] }, 8).ball(3.6, skin, { at: [0, -8, 0] }, 8).build();
   return {
     legL: { geo: limb(2, true), pivot: [-7, 7, 0] },
     legR: { geo: limb(2, true), pivot: [7, 7, 0] },
     body: { geo: k.build(), pivot: [0, 3, 0] },
-    head: { geo: face(new Kit(), skin, 7.4).cone(1.4, 5, INK, { at: [2, 14.6, 0], rot: [0, 0, -0.3] }, 6).build(), pivot: [0, 28.6, 5], parent: 'body' },
+    head: { geo: face(new FineKit(), skin, 7.4).cone(1.4, 5, INK, { at: [2, 14.6, 0], rot: [0, 0, -0.3] }, 6).build(), pivot: [0, 28.6, 5], parent: 'body' },
     eyes: { geo: eyes(7.4).build(), pivot: [0, 7, 0], parent: 'head' },
     armL: { geo: limb(4, false), pivot: [-15.6, 19, 2], parent: 'body' },
     armR: { geo: limb(4, false), pivot: [15.6, 19, 2], parent: 'body' },
@@ -169,32 +169,32 @@ function grappler(): RigDef {
   const coat: Paint = { c: 0x3b2a78, gloss: 0.7 };
   const trim: Paint = { c: 0xff3df0, glow: 1.8 };
   const steel: Paint = { c: 0xb9c2dc, gloss: 1 };
-  const body = new Kit()
+  const body = new FineKit()
     .tube(8, 15.5, 34, coat, { at: [0, 17, 0], scale: [1, 1, 0.9] }, 14)
     .tube(15.6, 15.9, 1.8, trim, { at: [0, 0.9, 0], scale: [1, 1, 0.9] }, 14)
     .pill(9.4, 4, coat, { at: [0, 36, 0], scale: [1.22, 0.9, 0.95] }, 12)
     .box(2, 30, 1.6, trim, { at: [0, 19, 11.4], rot: [-0.2, 0, 0] }, 0.3)
     .ring(12.4, 2, steel, { at: [0, 27, 0], rot: [Math.PI / 2 - 0.25, 0.1, 0] }, 1, 18)
     .ring(13.4, 2, steel, { at: [0, 20, 0], rot: [Math.PI / 2 + 0.2, -0.1, 0] }, 1, 18);
-  const head = new Kit()
+  const head = new FineKit()
     .ball(10, { c: 0x0d0718 }, { at: [0, 8, 1.6], scale: [0.96, 1, 0.95] }, 14)
     .shell(12.4, 0, 0.8, coat, { at: [0, 8.6, -1], scale: [1.02, 1.08, 1.04] }, [0.42, 1.08])
     .shell(12.4, 0, 0.3, coat, { at: [0, 8.6, -1], scale: [1.02, 1.08, 1.04] })
     .cone(5, 11, coat, { at: [0, 21, -6.4], rot: [-0.85, 0, 0] }, 10)
     .ring(11.2, 1.5, trim, { at: [0, 8.4, 4], scale: [1, 1.06, 1] }, 1, 22);
-  const hook = new Kit()
+  const hook = new FineKit()
     .pill(4, 13, coat, { at: [0, -8, 0] }, 10)
     .tube(4.8, 4.2, 4, steel, { at: [0, -18, 0] })
     .tube(2, 2, 9, steel, { at: [0, -23, 0] })
     .ring(8.4, 2.4, steel, { at: [-1, -34, 0], rot: [0, 0, 2.1] }, 0.7, 18)
     .cone(3.4, 8, steel, { at: [-8.6, -30, 0], rot: [0, 0, 0.35] }, 8)
     .ball(3.4, trim, { at: [0, -18, 0] }, 10);
-  const off = new Kit().pill(3.8, 13, coat, { at: [0, -8, 0] }, 10).ball(4.4, { c: 0x8f86c8 }, { at: [0, -19, 0] }, 10);
+  const off = new FineKit().pill(3.8, 13, coat, { at: [0, -8, 0] }, 10).ball(4.4, { c: 0x8f86c8 }, { at: [0, -19, 0] }, 10);
   for (const s of [-1, 0, 1]) off.cone(1.3, 7, { c: 0x8f86c8 }, { at: [s * 2.4, -24, 0], rot: [Math.PI, 0, s * 0.2] }, 6);
   return {
     body: { geo: body.build(), pivot: [0, 0, 0] },
     head: { geo: head.build(), pivot: [0, 41, 3], parent: 'body' },
-    eyes: { geo: new Kit().ball(4.6, { c: 0xff4df5, glow: 5 }, { at: [0, 0, 10], scale: [1.1, 0.8, 0.5] }, 12).ball(1.5, INK, { at: [0, 0, 12.4] }, 8).build(), pivot: [0, 8.6, 0], parent: 'head' },
+    eyes: { geo: new FineKit().ball(4.6, { c: 0xff4df5, glow: 5 }, { at: [0, 0, 10], scale: [1.1, 0.8, 0.5] }, 12).ball(1.5, INK, { at: [0, 0, 12.4] }, 8).build(), pivot: [0, 8.6, 0], parent: 'head' },
     armL: { geo: off.build(), pivot: [-11.6, 37, 0], parent: 'body' },
     armR: { geo: hook.build(), pivot: [11.6, 37, 0], parent: 'body' },
   };
@@ -205,10 +205,10 @@ function giant(): RigDef {
   const skin: Paint = { c: 0x7b6fc4 };
   const cloth: Paint = { c: 0x4a2f3e };
   const leg = () =>
-    new Kit()
+    new FineKit()
       .pill(8.4, 8, cloth, { at: [0, -8, 0] }, 12)
       .box(18, 9, 22, { c: 0x2c2338 }, { at: [0, -17.4, 2.6] }, 0.38);
-  const body = new Kit()
+  const body = new FineKit()
     .ball(25, skin, { at: [0, 17, 0], scale: [1.16, 1, 0.92] }, 22)
     .tube(24, 21, 12, cloth, { at: [0, 0, 0], scale: [1.06, 1, 0.86] }, 18)
     .ball(15, skin, { at: [-24, 30, 0] }, 16)
@@ -217,12 +217,12 @@ function giant(): RigDef {
     .ball(7, { c: 0xb8437a }, { at: [12, 14, 20], scale: [1.2, 0.9, 0.35] }, 10)
     .ring(22, 3, { c: 0x9aa4c0, gloss: 1 }, { at: [0, 36, 0], rot: [Math.PI / 2 - 0.2, 0, 0], scale: [1.1, 0.9, 1] }, 1, 24);
   for (const [x, y, z] of [[-24, 45, 2], [-30, 41, 5], [26, 48, 2], [33, 43, 4]] as const) body.cone(3, 11, TOOTH, { at: [x, y, z], rot: [0, 0, -x * 0.018] }, 6);
-  const head = face(new Kit(), skin, 14)
+  const head = face(new FineKit(), skin, 14)
     .cone(9, 21, { c: 0xff6a1a, gloss: 0.4 }, { at: [0, 33, -1], rot: [-0.1, 0, 0.12] }, 16)
     .tube(6.4, 7.6, 4.4, { c: 0xffffff, glow: 0.6 }, { at: [0.2, 32, -1], rot: [-0.1, 0, 0.12] }, 16)
     .box(20, 2.6, 20, { c: 0xff6a1a }, { at: [-1.2, 23, 0], rot: [-0.1, 0, 0.12] }, 0.3);
-  const fist = new Kit().pill(10, 16, skin, { at: [0, -14, 0] }, 14).ball(13, skin, { at: [0, -32, 1] }, 14);
-  const club = new Kit()
+  const fist = new FineKit().pill(10, 16, skin, { at: [0, -14, 0] }, 14).ball(13, skin, { at: [0, -32, 1] }, 14);
+  const club = new FineKit()
     .pill(11, 16, skin, { at: [0, -14, 0] }, 14)
     .ball(14, skin, { at: [0, -32, 1] }, 14)
     .tube(3.4, 3.4, 74, { c: 0x8892ac, gloss: 0.8 }, { at: [0, -33, 22], rot: [Math.PI / 2, 0, 0] })

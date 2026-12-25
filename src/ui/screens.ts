@@ -74,11 +74,13 @@ export class Screens {
 
   over(s: GameState, broke: (keyof Best)[], again: () => void): void {
     const win = s.result === 'win';
-    const head = el('div', 'head');
-    head.innerHTML = win
-      ? '<p class="kicker">最後一站</p><h2 class="big">全員到齊</h2>'
-      : `<p class="kicker">倒在第 ${s.room} 間</p><h2 class="big">全軍覆沒</h2>`;
-    if (win && s.heroes.some((h) => h.status !== 'inside')) head.querySelector('h2')!.textContent = '逃出來了';
+    const missing = s.heroes.filter((h) => h.status !== 'inside').map((h) => HERO_NAME[h.kind]);
+    const [small, big] = !win
+      ? [`倒在第 ${s.room} 間`, '全軍覆沒']
+      : missing.length
+        ? [`${missing.join('、')}沒跟上`, '逃出來了']
+        : ['最後一站', '全員到齊'];
+    const head = el('div', 'head', `<p class="kicker">${small}</p><h2 class="big">${big}</h2>`);
     const rows: [keyof Best, string, string][] = [
       ['room', '走到', win ? '全通' : `第 ${s.room} 間`],
       ['kills', '擊殺', String(s.stats.kills)],

@@ -23,7 +23,7 @@ export const MOVE_TEXT: Record<HeroKind, string> = {
 
 export const EDGE_TEXT: Record<Edge, string> = { top: '上面', right: '右邊', bottom: '下面', left: '左邊' };
 
-/** 第一間的三句教學 */
+/** 第一間的教學，一次只出現一句 */
 export const TIPS = {
   launch: '按住往後拖，放手彈出去',
   skill: '撞到隊友，他會幫你出招',

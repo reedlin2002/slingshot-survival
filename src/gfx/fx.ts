@@ -83,7 +83,7 @@ export class Fx {
   private readonly rain = rainMesh();
 
   constructor(private readonly stage: Stage) {
-    const def: RigDef = { body: { geo: new Kit().box(5, 4, 4.4, { c: 0xffffff, gloss: 0.8 }, {}, 0.3, 1).build(), pivot: [0, 0, 0] } };
+    const def: RigDef = { body: { geo: new Kit().box(5, 4, 4.4, { c: 0xffffff, gloss: 0.8 }, {}, 0.3).build(), pivot: [0, 0, 0] } };
     this.rocks = new RigPool(def, 150);
     stage.root.add(this.floor.mesh, this.air.mesh, this.top.mesh, this.rocks.group, this.trail.mesh);
     stage.scene.add(this.rain);
