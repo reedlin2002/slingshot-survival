@@ -2,8 +2,9 @@ import { CONFIG } from '../config.ts';
 import { emit, freeHero, hurtEnemy, isAlive, removeDead, reviveHero, settleBlasts } from './combat.ts';
 import { bounceObstacles, bounceWalls, keepInside, obstaclesOf, reflect } from './geometry.ts';
 import { direction } from './math.ts';
-import { useSkill } from './skills.ts';
+import { spark, useSkill } from './skills.ts';
 import type { GameState, Hero, Shot } from './types.ts';
+import { damageFactor, speedFactor } from './upgrades.ts';
 
 const STEP = 1 / CONFIG.stepsPerSecond;
 
@@ -16,7 +17,7 @@ export function launch(s: GameState, who: number, angle: number): void {
     y: hero.y,
     dx: dir.x,
     dy: dir.y,
-    speed: CONFIG.heroes[hero.kind].speed,
+    speed: CONFIG.heroes[hero.kind].speed * speedFactor(s),
     combo: 0,
     walls: 0,
     bounces: 0,
@@ -90,7 +91,7 @@ export function collisionDamage(s: GameState, shot: Shot): number {
   const c = CONFIG.shot;
   const base = CONFIG.heroes[s.heroes[shot.who]!.kind].damage;
   const combo = 1 + Math.min(c.comboBonusMax, c.comboBonus * (shot.combo - 1));
-  return base * combo;
+  return base * damageFactor(s, shot) * combo;
 }
 
 function hitEnemies(s: GameState, shot: Shot): void {
@@ -120,6 +121,7 @@ function hitEnemies(s: GameState, shot: Shot): void {
       shot.y = e.y + uy * reach;
       shot.bounces++;
     }
+    if (s.upgrades.spark > 0 && shot.combo % CONFIG.upgrades.spark.every === 0) spark(s, shot);
   }
 }
 

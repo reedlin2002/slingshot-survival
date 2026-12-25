@@ -1,7 +1,8 @@
 import { CONFIG } from '../config.ts';
 import { emit, healHero, isAlive, zapEnemy } from './combat.ts';
 import { distance } from './math.ts';
-import type { Enemy, GameState, Hero } from './types.ts';
+import type { Enemy, GameState, Hero, Shot } from './types.ts';
+import { skillFactor } from './upgrades.ts';
 
 /** 離 (x, y) 最近的 n 隻，一樣近就看編號，順序才固定 */
 export function nearestEnemies(s: GameState, x: number, y: number, n: number): Enemy[] {
@@ -15,6 +16,7 @@ export function nearestEnemies(s: GameState, x: number, y: number, n: number): E
 
 /** 友情技：隊友被撞到時放一次，從他站的位置出發 */
 export function useSkill(s: GameState, mate: Hero): void {
+  const power = skillFactor(s);
   let targets: Enemy[] = [];
   let damage = 0;
   switch (mate.kind) {
@@ -50,8 +52,17 @@ export function useSkill(s: GameState, mate: Hero): void {
     y: mate.y,
     targets: targets.map((e) => ({ x: e.x, y: e.y })),
   });
-  for (const e of targets) zapEnemy(s, e, damage, 'skill');
+  for (const e of targets) zapEnemy(s, e, damage * power, 'skill');
   if (mate.kind === 'nurse') {
-    for (const h of s.heroes) if (h.status === 'ready') healHero(s, h, CONFIG.heroes.nurse.skill.heal);
+    for (const h of s.heroes) if (h.status === 'ready') healHero(s, h, CONFIG.heroes.nurse.skill.heal * power);
   }
+}
+
+/** 強化：每 5 連擊，電離自己最近的敵人 */
+export function spark(s: GameState, shot: Shot): void {
+  const c = CONFIG.upgrades.spark;
+  const targets = nearestEnemies(s, shot.x, shot.y, c.targets);
+  if (targets.length === 0) return;
+  emit(s, { t: 'spark', x: shot.x, y: shot.y, targets: targets.map((e) => ({ x: e.x, y: e.y })) });
+  for (const e of targets) zapEnemy(s, e, c.damage * s.upgrades.spark, 'spark');
 }

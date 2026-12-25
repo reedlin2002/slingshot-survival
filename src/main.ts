@@ -6,6 +6,7 @@ import type { GameEvent } from './sim/types.ts';
 import { Clock } from './ui/clock.ts';
 import { attachDrag, type Aim } from './ui/drag.ts';
 import { Fx } from './ui/fx.ts';
+import { UPGRADE_TEXT } from './ui/text.ts';
 
 // 暫時的畫面：只求規則玩得動，之後整個換掉。
 const canvas = document.querySelector<HTMLCanvasElement>('#stage')!;
@@ -42,7 +43,9 @@ function refreshButtons(): void {
   shown = key;
   bar.replaceChildren();
   if (close) button('關門', () => applyInput(state, close));
-  if (state.phase === 'pick') button('下一間', () => applyInput(state, { who: 0, angle: 0 }));
+  if (state.phase === 'pick') {
+    state.offer.forEach((id, i) => button(UPGRADE_TEXT[id].name, () => applyInput(state, { who: 0, angle: i })));
+  }
   if (state.phase === 'over') button(state.result === 'win' ? '贏了，再來' : '輸了，再來', () => location.reload());
 }
 

@@ -1,6 +1,7 @@
 import { CONFIG } from '../config.ts';
 import { distance } from './math.ts';
 import type { Enemy, GameEvent, GameState, Hero, HitSource, HurtSource } from './types.ts';
+import { hurtFactor } from './upgrades.ts';
 
 /** 浮點誤差的容忍值：血剩不到這麼多就當作零 */
 const EPS = 1e-9;
@@ -35,11 +36,30 @@ export function killEnemy(s: GameState, e: Enemy): void {
   if (shot) {
     shot.kills++;
     s.stats.kills++;
+    const bomb = CONFIG.upgrades.bomb;
+    if (s.upgrades.bomb > 0 && shot.kills % bomb.every === 0) {
+      s.blasts.push({
+        x: shot.x,
+        y: shot.y,
+        radius: bomb.radius,
+        enemyDamage: bomb.damage * s.upgrades.bomb,
+        heroDamage: 0,
+        source: 'bomb',
+      });
+    }
   }
   emit(s, { t: 'kill', enemy: e.id, kind: e.kind, x: e.x, y: e.y, last: !s.enemies.some(isAlive) });
   if (e.kind === 'burster') {
     const b = CONFIG.enemies.burster.blast;
-    s.blasts.push({ x: e.x, y: e.y, ...b, source: 'burster' });
+    const tamed = s.upgrades.blast;
+    s.blasts.push({
+      x: e.x,
+      y: e.y,
+      radius: b.radius * (1 + CONFIG.upgrades.blast * tamed),
+      enemyDamage: b.enemyDamage,
+      heroDamage: tamed > 0 ? 0 : b.heroDamage,
+      source: 'burster',
+    });
   }
   if (e.holding >= 0) freeHero(s, s.heroes[e.holding]!, shot ? s.heroes[shot.who]! : null);
 }
@@ -71,10 +91,11 @@ export function removeDead(s: GameState): void {
 
 export function hurtHero(s: GameState, h: Hero, amount: number, source: HurtSource): void {
   if (!isAwake(h)) return;
-  const dealt = Math.min(h.hp, amount);
+  const damage = amount * hurtFactor(s);
+  const dealt = Math.min(h.hp, damage);
   h.hp -= dealt;
   if (s.shot) s.shot.friendlyDamage += dealt;
-  emit(s, { t: 'hurt', who: h.id, damage: amount, source });
+  emit(s, { t: 'hurt', who: h.id, damage, source });
   if (h.hp > EPS) return;
   letGo(s, h);
   h.hp = 0;
@@ -112,6 +133,15 @@ export function freeHero(s: GameState, h: Hero, by: Hero | null): void {
     if (s.shot) s.shot.rescued++;
   }
   emit(s, { t: 'rescue', who: h.id, by: by ? by.id : -1 });
+  if (by) rescueBonus(s, h, by);
+}
+
+/** 強化：救人或扶人時，雙方回血 */
+function rescueBonus(s: GameState, h: Hero, by: Hero): void {
+  const bonus = CONFIG.upgrades.rescue * s.upgrades.rescue;
+  if (bonus <= 0) return;
+  healHero(s, h, bonus);
+  healHero(s, by, bonus);
 }
 
 /** 扶起倒地的人 */
@@ -121,4 +151,5 @@ export function reviveHero(s: GameState, h: Hero, by: Hero): void {
   s.stats.rescues++;
   if (s.shot) s.shot.revived++;
   emit(s, { t: 'revive', who: h.id, by: by.id });
+  rescueBonus(s, h, by);
 }

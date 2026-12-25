@@ -5,6 +5,7 @@ import { enemiesAct, stepMove } from './enemies.ts';
 import { seedRng } from './rng.ts';
 import { launch, stepShot } from './shot.ts';
 import type { GameState, Input, Phase } from './types.ts';
+import { drawOffer, noUpgrades } from './upgrades.ts';
 
 export function createGame(seed: number): GameState {
   const s: GameState = {
@@ -33,6 +34,8 @@ export function createGame(seed: number): GameState {
     blasts: [],
     screams: 0,
     director: newDirector(),
+    upgrades: noUpgrades(),
+    offer: [],
     stats: { kills: 0, bestCombo: 0, rescues: 0 },
     result: null,
     events: [],
@@ -67,6 +70,11 @@ export function applyInput(s: GameState, input: Input): boolean {
     return true;
   }
   if (s.phase === 'pick') {
+    const id = s.offer[input.angle];
+    if (!id) return false;
+    s.upgrades[id]++;
+    s.offer = [];
+    emit(s, { t: 'pick', id });
     startRoom(s, s.room + 1);
     return true;
   }
@@ -131,8 +139,10 @@ function startRoom(s: GameState, room: number): void {
   s.doorOpen = false;
   s.enemies = [];
   s.screams = 0;
+  const bonus = CONFIG.upgrades.start * s.upgrades.start;
   for (const h of s.heroes) {
     if (h.status !== 'inside') h.hp = CONFIG.hero.returnHp;
+    h.hp = Math.min(CONFIG.hero.maxHp, h.hp + bonus);
     h.status = 'ready';
     h.x = CONFIG.hero.startX[h.id]!;
     h.y = CONFIG.hero.startY;
@@ -182,8 +192,13 @@ function clearRoom(s: GameState): void {
 }
 
 function afterClear(s: GameState): void {
-  if (s.room >= CONFIG.rooms.length) finish(s, 'win');
-  else s.phase = 'pick';
+  if (s.room >= CONFIG.rooms.length) {
+    finish(s, 'win');
+    return;
+  }
+  s.offer = drawOffer(s);
+  s.phase = 'pick';
+  emit(s, { t: 'offer', cards: [...s.offer] });
 }
 
 function finish(s: GameState, result: 'win' | 'lose'): void {

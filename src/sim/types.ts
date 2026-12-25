@@ -1,4 +1,4 @@
-import type { EnemyKind, HeroKind } from '../config.ts';
+import type { EnemyKind, HeroKind, UpgradeId } from '../config.ts';
 
 /**
  * 唯一的輸入格式：誰、角度。以後連線也只要傳這個。
@@ -73,7 +73,8 @@ export interface Blast {
   radius: number;
   enemyDamage: number;
   heroDamage: number;
-  source: 'burster';
+  /** burster = 爆裂者，bomb = 強化的小爆炸 */
+  source: 'burster' | 'bomb';
 }
 
 /** 在飛的角色：位置、單位方向、速率 */
@@ -107,7 +108,7 @@ export interface Shot extends Mover {
 }
 
 export type HurtSource = 'bite' | 'blast' | 'punch' | 'drain';
-export type HitSource = 'skill' | 'blast';
+export type HitSource = 'skill' | 'blast' | 'spark';
 
 export type GameEvent =
   | { t: 'room'; room: number }
@@ -143,7 +144,11 @@ export type GameEvent =
   /** 開始停止生怪 */
   | { t: 'relief' }
   | { t: 'door' }
+  /** 強化：從 (x, y) 電到這些敵人 */
+  | { t: 'spark'; x: number; y: number; targets: { x: number; y: number }[] }
   | { t: 'clear'; room: number }
+  | { t: 'offer'; cards: UpgradeId[] }
+  | { t: 'pick'; id: UpgradeId }
   | { t: 'over'; result: 'win' | 'lose' };
 
 /** 場地的哪一邊 */
@@ -192,6 +197,10 @@ export interface GameState {
   /** 這一輪的尖叫要多引來幾隻殭屍 */
   screams: number;
   director: Director;
+  /** 每種強化拿了幾張 */
+  upgrades: Record<UpgradeId, number>;
+  /** 三選一的牌面 */
+  offer: UpgradeId[];
   stats: Stats;
   result: 'win' | 'lose' | null;
   /** 這一步發生的事，給畫面和音效用。每一步開頭清空。 */

@@ -10,6 +10,18 @@
 export type HeroKind = 'boxer' | 'courier' | 'worker' | 'nurse';
 export type EnemyKind = 'zombie' | 'burster' | 'grappler' | 'giant';
 
+export type UpgradeId =
+  | 'power'
+  | 'wall'
+  | 'speed'
+  | 'skill'
+  | 'rescue'
+  | 'blast'
+  | 'spark'
+  | 'armor'
+  | 'start'
+  | 'bomb';
+
 export type Obstacle =
   | { look: 'barrier' | 'scooter' | 'sign' | 'bench'; shape: 'rect'; x: number; y: number; w: number; h: number }
   | { look: 'lamp'; shape: 'circle'; x: number; y: number; r: number };
@@ -126,6 +138,32 @@ export const CONFIG = {
     relief: { at: 60, rounds: 2, gap: 4, heal: 30 },
     /** 每 every 輪補一隻特殊殭屍，grapplerChance 的機率是鉤手，其餘是爆裂者 */
     special: { every: 3, grapplerChance: 0.62 },
+  },
+
+  /** 每過一間，從下面抽幾張不同的來選。都可以重複拿，效果疊加。 */
+  offer: 3,
+
+  upgrades: {
+    /** 碰撞傷害 +30% */
+    power: 0.3,
+    /** 同一發每撞一次牆，傷害 +10% */
+    wall: 0.1,
+    /** 初速 +15% */
+    speed: 0.15,
+    /** 友情技（傷害和回血）+40% */
+    skill: 0.4,
+    /** 救人或扶人時，雙方 +15 血 */
+    rescue: 15,
+    /** 爆裂者的爆炸範圍 +40%，而且不傷自己人 */
+    blast: 0.4,
+    /** 每 5 連擊，電最近 2 隻各 20 */
+    spark: { every: 5, targets: 2, damage: 20 },
+    /** 受傷 −20% */
+    armor: 0.2,
+    /** 每間開場全隊 +15 血 */
+    start: 15,
+    /** 單發每殺 5 隻，就地小爆炸 */
+    bomb: { every: 5, radius: 60, damage: 25 },
   },
 
   /** 第 1–5 間 */
