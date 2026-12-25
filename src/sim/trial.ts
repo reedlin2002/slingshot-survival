@@ -7,6 +7,7 @@ function cloneForTrial(s: GameState): GameState {
     ...s,
     heroes: s.heroes.map((h) => ({ ...h })),
     enemies: s.enemies.map((e) => ({ ...e })),
+    stats: { ...s.stats },
     shot: null,
     events: [],
     quiet: true,

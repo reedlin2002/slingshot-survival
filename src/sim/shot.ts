@@ -1,7 +1,9 @@
 import { CONFIG } from '../config.ts';
-import { emit, hurtEnemy, isAlive, removeDead } from './combat.ts';
+import { emit, hurtEnemy, isAlive, removeDead, reviveHero } from './combat.ts';
+import { bounceObstacles, bounceWalls, keepInside, obstaclesOf, reflect } from './geometry.ts';
 import { direction } from './math.ts';
-import type { GameState, Mover, Shot } from './types.ts';
+import { useSkill } from './skills.ts';
+import type { GameState, Hero, Shot } from './types.ts';
 
 const STEP = 1 / CONFIG.stepsPerSecond;
 
@@ -18,8 +20,14 @@ export function launch(s: GameState, who: number, angle: number): void {
     combo: 0,
     walls: 0,
     bounces: 0,
+    used: s.heroes.map(() => false),
     kills: 0,
     damage: 0,
+    healed: 0,
+    friendlyDamage: 0,
+    rescued: 0,
+    revived: 0,
+    entered: false,
   };
   s.phase = 'shot';
   emit(s, { t: 'launch', who });
@@ -29,17 +37,34 @@ export function launch(s: GameState, who: number, angle: number): void {
 export function stepShot(s: GameState): boolean {
   const shot = s.shot!;
   const hero = s.heroes[shot.who]!;
-
-  shot.speed -= CONFIG.shot.decel * STEP;
-  if (shot.speed <= 0) {
+  const done = advance(s, shot, hero);
+  if (done) {
     shot.speed = 0;
-    emit(s, { t: 'stop', who: shot.who });
-    return true;
+    if (hero.status === 'ready') settle(s, hero);
+    if (!shot.entered) emit(s, { t: 'stop', who: shot.who });
   }
+  s.stats.bestCombo = Math.max(s.stats.bestCombo, shot.combo);
+  removeDead(s);
+  return done;
+}
+
+function advance(s: GameState, shot: Shot, hero: Hero): boolean {
+  shot.speed -= CONFIG.shot.decel * STEP;
+  if (shot.speed <= 0) return true;
   shot.x += shot.dx * shot.speed * STEP;
   shot.y += shot.dy * shot.speed * STEP;
 
-  const walls = bounceWalls(shot, CONFIG.hero.radius);
+  if (s.doorOpen && inDoorway(shot)) {
+    shot.entered = true;
+    hero.x = CONFIG.exit.x;
+    hero.y = 0;
+    hero.status = 'inside';
+    emit(s, { t: 'enter', who: hero.id });
+    return true;
+  }
+
+  const r = CONFIG.hero.radius;
+  const walls = bounceWalls(shot, r) + bounceObstacles(shot, r, obstaclesOf(s));
   if (walls > 0) {
     shot.walls += walls;
     shot.bounces += walls;
@@ -48,40 +73,12 @@ export function stepShot(s: GameState): boolean {
   hitEnemies(s, shot);
   hero.x = shot.x;
   hero.y = shot.y;
-  removeDead(s);
-  return false;
+  return hitMates(s, shot, hero);
 }
 
-/** 撞四面牆反彈，回傳撞了幾面 */
-export function bounceWalls(m: Mover, r: number): number {
-  const { w, h } = CONFIG.field;
-  let n = 0;
-  if (m.x < r && m.dx < 0) {
-    m.x = 2 * r - m.x;
-    m.dx = -m.dx;
-    n++;
-  } else if (m.x > w - r && m.dx > 0) {
-    m.x = 2 * (w - r) - m.x;
-    m.dx = -m.dx;
-    n++;
-  }
-  if (m.y < r && m.dy < 0) {
-    m.y = 2 * r - m.y;
-    m.dy = -m.dy;
-    n++;
-  } else if (m.y > h - r && m.dy > 0) {
-    m.y = 2 * (h - r) - m.y;
-    m.dy = -m.dy;
-    n++;
-  }
-  return n;
-}
-
-/** 沿著法線 (nx, ny) 反射；法線要是單位向量、指向移動者這一側 */
-export function reflect(m: Mover, nx: number, ny: number): void {
-  const vn = m.dx * nx + m.dy * ny;
-  m.dx -= 2 * vn * nx;
-  m.dy -= 2 * vn * ny;
+/** 碰到上緣、而且人在門的寬度內 */
+function inDoorway(p: { x: number; y: number }): boolean {
+  return p.y <= CONFIG.hero.radius && Math.abs(p.x - CONFIG.exit.x) <= CONFIG.exit.w / 2;
 }
 
 export function collisionDamage(s: GameState, shot: Shot): number {
@@ -118,5 +115,51 @@ function hitEnemies(s: GameState, shot: Shot): void {
       shot.y = e.y + uy * reach;
       shot.bounces++;
     }
+  }
+}
+
+/** 撞到隊友。站著的穿過去放友情技；倒地的扶起來，這一發就停在他旁邊。 */
+function hitMates(s: GameState, shot: Shot, hero: Hero): boolean {
+  const reach = CONFIG.hero.radius * 2;
+  for (const mate of s.heroes) {
+    if (mate.id === hero.id || mate.status === 'dead' || mate.status === 'inside') continue;
+    const dx = hero.x - mate.x;
+    const dy = hero.y - mate.y;
+    if (dx * dx + dy * dy >= reach * reach) continue;
+    if (mate.status === 'ready') {
+      if (shot.used[mate.id]) continue;
+      shot.used[mate.id] = true;
+      useSkill(s, mate);
+    } else {
+      reviveHero(s, mate, hero);
+      return true;
+    }
+  }
+  return false;
+}
+
+/** 停下來的人不要疊在別人身上：往外推到剛好碰到 */
+function settle(s: GameState, hero: Hero): void {
+  const obstacles = obstaclesOf(s);
+  const r = CONFIG.hero.radius;
+  for (let i = 0; i < 8; i++) {
+    let moved = false;
+    const push = (x: number, y: number, reach: number) => {
+      const dx = hero.x - x;
+      const dy = hero.y - y;
+      const d = Math.sqrt(dx * dx + dy * dy);
+      if (d >= reach - 1e-6) return;
+      const ux = d > 0 ? dx / d : 0;
+      const uy = d > 0 ? dy / d : 1;
+      hero.x = x + ux * reach;
+      hero.y = y + uy * reach;
+      moved = true;
+    };
+    for (const m of s.heroes) {
+      if (m.id !== hero.id && m.status !== 'dead' && m.status !== 'inside') push(m.x, m.y, r * 2);
+    }
+    for (const e of s.enemies) if (isAlive(e)) push(e.x, e.y, r + e.radius);
+    keepInside(hero, r, obstacles);
+    if (!moved) break;
   }
 }

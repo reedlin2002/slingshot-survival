@@ -1,17 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config.ts';
+import { applyInput, createGame, step } from '../src/sim/game.ts';
 import { direction } from '../src/sim/math.ts';
-import { createSandbox, sandboxInput, sandboxStep } from '../src/sim/sandbox.ts';
 import { previewShot, trialShot } from '../src/sim/trial.ts';
-import type { GameState } from '../src/sim/types.ts';
+import { addEnemy, arena, heroR, place, shoot, tuck, UP } from './helpers.ts';
 
-function empty(x: number, y: number): GameState {
-  const s = createSandbox(1);
-  s.enemies = [];
-  s.heroes[0]!.x = x;
-  s.heroes[0]!.y = y;
-  return s;
-}
+const { w, h } = CONFIG.field;
 
 describe('方向函式', () => {
   it('跟 Math.sin / Math.cos 幾乎一樣，而且一定是單位向量', () => {
@@ -26,84 +20,137 @@ describe('方向函式', () => {
 
 describe('反彈', () => {
   it('撞右牆後水平方向反轉、垂直方向不變', () => {
-    const s = empty(300, 300);
-    sandboxInput(s, { who: 0, angle: 0.3 });
-    const before = { dx: s.shot!.dx, dy: s.shot!.dy };
-    while (s.shot!.walls === 0) sandboxStep(s);
-    expect(s.shot!.dx).toBeCloseTo(-before.dx, 12);
-    expect(s.shot!.dy).toBeCloseTo(before.dy, 12);
-    expect(s.heroes[0]!.x).toBeLessThanOrEqual(CONFIG.field.w - CONFIG.hero.radius);
+    const s = arena();
+    tuck(s, 0);
+    place(s, 0, 300, 300);
+    applyInput(s, { who: 0, angle: -0.3 });
+    const shot = s.shot!;
+    const before = { dx: shot.dx, dy: shot.dy };
+    while (shot.walls === 0) step(s);
+    expect(shot.dx).toBeCloseTo(-before.dx, 12);
+    expect(shot.dy).toBeCloseTo(before.dy, 12);
+    expect(shot.x).toBeLessThanOrEqual(w - heroR);
   });
 
   it('四面牆都關得住，不管往哪個角度射都不會出界', () => {
-    const r = CONFIG.hero.radius;
     for (let a = 0; a < 48; a++) {
-      const s = empty(180, 280);
-      sandboxInput(s, { who: 0, angle: (a / 48) * Math.PI * 2 });
+      const s = arena();
+      place(s, 0, 180, 280);
+      applyInput(s, { who: 0, angle: (a / 48) * Math.PI * 2 });
       while (s.phase === 'shot') {
-        sandboxStep(s);
-        const h = s.heroes[0]!;
-        expect(h.x).toBeGreaterThanOrEqual(r - 1e-9);
-        expect(h.x).toBeLessThanOrEqual(CONFIG.field.w - r + 1e-9);
-        expect(h.y).toBeGreaterThanOrEqual(r - 1e-9);
-        expect(h.y).toBeLessThanOrEqual(CONFIG.field.h - r + 1e-9);
+        step(s);
+        const p = s.heroes[0]!;
+        expect(p.x).toBeGreaterThanOrEqual(heroR - 1e-9);
+        expect(p.x).toBeLessThanOrEqual(w - heroR + 1e-9);
+        expect(p.y).toBeGreaterThanOrEqual(heroR - 1e-9);
+        expect(p.y).toBeLessThanOrEqual(h - heroR + 1e-9);
+      }
+    }
+  });
+
+  it('撞障礙物也會反彈，而且不會穿進去', () => {
+    for (const room of [2, 3, 4]) {
+      for (const o of CONFIG.rooms[room - 1]!.obstacles) {
+        const s = arena(room);
+        tuck(s, 0);
+        const halfH = o.shape === 'rect' ? o.h / 2 : o.r;
+        place(s, 0, o.x, o.y + halfH + 60);
+        applyInput(s, { who: 0, angle: UP });
+        const shot = s.shot!;
+        while (shot.walls === 0) step(s);
+        expect(shot.dy).toBeGreaterThan(0);
+        expect(shot.y).toBeGreaterThanOrEqual(o.y + halfH + heroR - 1e-9);
       }
     }
   });
 
   it('沒打死就彈開並減速 4%，打死就穿過去並減速 1%', () => {
-    for (const [hp, slow, turns] of [
+    for (const [hp, slow, turnsBack] of [
       [1000, 0.04, true],
       [1, 0.01, false],
     ] as const) {
-      const s = empty(180, 400);
-      s.enemies = [{ id: 9, kind: 'zombie', x: 180, y: 300, radius: 13, hp, maxHp: hp }];
-      sandboxInput(s, { who: 0, angle: -Math.PI / 2 });
-      let before = s.shot!.speed;
-      while (s.shot!.combo === 0) {
-        before = s.shot!.speed;
-        sandboxStep(s);
+      const s = arena();
+      tuck(s, 0);
+      place(s, 0, 180, 400);
+      addEnemy(s, 'zombie', 180, 300, hp);
+      applyInput(s, { who: 0, angle: UP });
+      const shot = s.shot!;
+      let before = shot.speed;
+      while (shot.combo === 0) {
+        before = shot.speed;
+        step(s);
       }
-      const step = CONFIG.shot.decel / CONFIG.stepsPerSecond;
-      expect(s.shot!.speed).toBeCloseTo((before - step) * (1 - slow), 9);
-      expect(s.shot!.dy > 0).toBe(turns);
-      expect(s.enemies.length).toBe(turns ? 1 : 0);
+      const perStep = CONFIG.shot.decel / CONFIG.stepsPerSecond;
+      expect(shot.speed).toBeCloseTo((before - perStep) * (1 - slow), 9);
+      expect(shot.dy > 0).toBe(turnsBack);
+      expect(s.enemies.length).toBe(turnsBack ? 1 : 0);
     }
   });
 
-  it('每秒減速 420：拳擊手在空場飛 1000/420 秒後停下', () => {
-    const s = empty(180, 280);
-    sandboxInput(s, { who: 0, angle: 1 });
-    let steps = 0;
-    while (s.phase === 'shot') {
-      sandboxStep(s);
-      steps++;
+  it('每秒減速 420：四個角色在空場各飛「初速 ÷ 420」秒後停下', () => {
+    for (let who = 0; who < 4; who++) {
+      const s = arena();
+      tuck(s, who);
+      place(s, who, 180, 280);
+      s.turn = who;
+      applyInput(s, { who, angle: 0 });
+      let steps = 0;
+      while (s.phase === 'shot') {
+        step(s);
+        steps++;
+      }
+      const speed = CONFIG.heroes[s.heroes[who]!.kind].speed;
+      expect(steps / CONFIG.stepsPerSecond).toBeCloseTo(speed / 420, 1);
     }
-    expect(steps / CONFIG.stepsPerSecond).toBeCloseTo(1000 / 420, 1);
+  });
+});
+
+describe('連擊', () => {
+  it('同一發每多一次連擊傷害 +5%', () => {
+    const s = arena();
+    tuck(s, 0);
+    place(s, 0, 180, 500);
+    addEnemy(s, 'zombie', 180, 400, 1);
+    addEnemy(s, 'zombie', 180, 300, 1);
+    addEnemy(s, 'zombie', 180, 200, 1);
+    const { log } = shoot(s, 0, UP);
+    const hits = log.filter((e) => e.t === 'hit').map((e) => e.damage);
+    expect(hits[0]).toBeCloseTo(16, 9);
+    expect(hits[1]).toBeCloseTo(16 * 1.05, 9);
+    expect(hits[2]).toBeCloseTo(16 * 1.1, 9);
+  });
+
+  it('加成最多 +100%', () => {
+    const s = arena();
+    tuck(s, 0);
+    // 夾在牆和打不死的敵人中間來回撞，縫只有 5
+    place(s, 0, 18, 280);
+    addEnemy(s, 'zombie', 50, 280, 1e9);
+    const { shot, log } = shoot(s, 0, 0);
+    const hits = log.filter((e) => e.t === 'hit').map((e) => e.damage);
+    expect(shot.combo).toBeGreaterThan(21);
+    expect(Math.max(...hits)).toBeCloseTo(32, 9);
   });
 });
 
 describe('預覽與試射', () => {
   it('跟實際發射走一樣的路，而且不會動到原本的狀態', () => {
-    const s = createSandbox(5);
+    const s = createGame(5);
     const snapshot = JSON.stringify(s);
     const angle = -1.2;
     const preview = previewShot(s, 0, angle, 2);
     const trial = trialShot(s, 0, angle);
     expect(JSON.stringify(s)).toBe(snapshot);
 
-    sandboxInput(s, { who: 0, angle });
-    const corners = [{ x: s.shot!.x, y: s.shot!.y }];
-    let last = { combo: 0, damage: 0 };
+    applyInput(s, { who: 0, angle });
+    const shot = s.shot!;
+    const corners = [{ x: shot.x, y: shot.y }];
     while (s.phase === 'shot') {
-      const seen = s.shot!.bounces;
-      const shot = s.shot!;
-      sandboxStep(s);
+      const seen = shot.bounces;
+      step(s);
       if (shot.bounces > seen && corners.length < 3) corners.push({ x: shot.x, y: shot.y });
-      last = { combo: shot.combo, damage: shot.damage };
     }
     expect(preview.points).toEqual(corners);
-    expect(trial.combo).toBe(last.combo);
-    expect(trial.damage).toBe(last.damage);
+    expect(trial).toEqual(shot);
   });
 });

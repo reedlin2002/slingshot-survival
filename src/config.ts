@@ -10,24 +10,50 @@
 export type HeroKind = 'boxer' | 'courier' | 'worker' | 'nurse';
 export type EnemyKind = 'zombie' | 'burster' | 'grappler' | 'giant';
 
+export type Obstacle =
+  | { look: 'barrier' | 'scooter' | 'sign' | 'bench'; shape: 'rect'; x: number; y: number; w: number; h: number }
+  | { look: 'lamp'; shape: 'circle'; x: number; y: number; r: number };
+
+export interface RoomConfig {
+  /** 撐過幾輪門才會開 */
+  doorAfter: number;
+  /** 障礙物。厚度別超過 26，不然站在上面的殭屍會打不到 */
+  obstacles: Obstacle[];
+}
+
 export const CONFIG = {
   /** 模擬固定每秒 120 步 */
   stepsPerSecond: 120,
 
   field: { w: 360, h: 560 },
 
+  /** 出口：上緣中央 */
+  exit: { x: 180, w: 90 },
+
   hero: {
     radius: 16,
     maxHp: 100,
+    /** 被扶起來時的血 */
+    reviveHp: 30,
+    /** 上一間沒進門的人，這一間的血 */
+    returnHp: 30,
+    /** 倒地後幾輪內沒人扶就死亡 */
+    downRounds: 4,
+    /** 開場站位：下緣，四個人平均排開 */
+    startX: [72, 144, 216, 288],
+    startY: 532,
   },
 
-  /** 初速／碰撞傷害 */
+  /** 輪流的固定順序 */
+  order: ['boxer', 'courier', 'worker', 'nurse'] as HeroKind[],
+
+  /** 初速／碰撞傷害：友情技 */
   heroes: {
-    boxer: { speed: 1000, damage: 16 },
-    courier: { speed: 1160, damage: 11 },
-    worker: { speed: 920, damage: 20 },
-    nurse: { speed: 1000, damage: 10 },
-  } satisfies Record<HeroKind, { speed: number; damage: number }>,
+    boxer: { speed: 1000, damage: 16, skill: { radius: 90, damage: 30 } },
+    courier: { speed: 1160, damage: 11, skill: { targets: 3, damage: 18 } },
+    worker: { speed: 920, damage: 20, skill: { width: 28, damage: 32 } },
+    nurse: { speed: 1000, damage: 10, skill: { heal: 10 } },
+  },
 
   shot: {
     /** 每秒減速多少 */
@@ -41,8 +67,87 @@ export const CONFIG = {
     comboBonusMax: 1,
   },
 
+  /**
+   * 血 = hp + hpPerRoom × 第幾間。move 是每輪走多遠。
+   * pushable 是敵人互相推擠時的份量：0 = 推不動。
+   */
   enemies: {
-    zombie: { radius: 13, hp: 19, hpPerRoom: 1 },
+    zombie: { radius: 13, hp: 19, hpPerRoom: 1, move: 45, pushable: 1, bite: 3, opening: 4, openingPerRoom: 1 },
+    burster: {
+      radius: 17,
+      hp: 30,
+      hpPerRoom: 0,
+      move: 35,
+      pushable: 1,
+      blast: { radius: 80, enemyDamage: 40, heroDamage: 12 },
+    },
+    grappler: {
+      radius: 17,
+      hp: 185,
+      hpPerRoom: 15,
+      move: 0,
+      pushable: 0,
+      /** 抓得到多遠 */
+      reach: 260,
+      /** 出現幾輪後第一次抓人；放開後隔幾輪再抓 */
+      firstGrab: 2,
+      regrab: 3,
+      /** 被抓的人每輪扣幾滴血、尖叫多引來幾隻殭屍 */
+      drain: 15,
+      scream: 4,
+    },
+    giant: {
+      radius: 34,
+      hp: 250,
+      hpPerRoom: 0,
+      move: 60,
+      pushable: 0.1,
+      punch: 15,
+      knock: 160,
+    },
+  },
+
+  director: {
+    /** 新的敵人離人至少多遠 */
+    spawnGap: 90,
+    /** 場上最多幾隻 */
+    maxEnemies: 34,
+    /** 平時每輪平均生幾隻：base + perRoom × 第幾間，門開後每輪再累加 perDoorRound */
+    trickle: { base: 0.1, perRoom: 0.2, perDoorRound: 0.7 },
+  },
+
+  /** 第 1–5 間 */
+  rooms: [
+    { doorAfter: 7, obstacles: [] },
+    {
+      doorAfter: 8,
+      obstacles: [{ look: 'barrier', shape: 'rect', x: 180, y: 300, w: 130, h: 18 }],
+    },
+    {
+      doorAfter: 8,
+      obstacles: [
+        { look: 'scooter', shape: 'rect', x: 104, y: 236, w: 20, h: 84 },
+        { look: 'sign', shape: 'rect', x: 248, y: 356, w: 100, h: 18 },
+      ],
+    },
+    {
+      doorAfter: 9,
+      obstacles: [
+        { look: 'lamp', shape: 'circle', x: 180, y: 200, r: 13 },
+        { look: 'bench', shape: 'rect', x: 92, y: 340, w: 18, h: 96 },
+      ],
+    },
+    { doorAfter: 10, obstacles: [] },
+  ] as RoomConfig[],
+
+  /** 每個階段演多久（秒）。只影響節奏，不影響勝負。 */
+  pace: {
+    settle: 0.12,
+    skip: 0.7,
+    move: 0.42,
+    act: 0.4,
+    spawn: 0.3,
+    clear: 0.9,
   },
 };
 
