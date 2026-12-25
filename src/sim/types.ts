@@ -137,9 +137,30 @@ export type GameEvent =
   | { t: 'stop'; who: number }
   | { t: 'enter'; who: number }
   | { t: 'spawn'; enemy: number; kind: EnemyKind }
+  /** 下一輪有屍潮，從 edge 那一邊來 */
+  | { t: 'warn'; edge: Edge }
+  | { t: 'horde'; edge: Edge; count: number }
+  /** 開始停止生怪 */
+  | { t: 'relief' }
   | { t: 'door' }
   | { t: 'clear'; room: number }
   | { t: 'over'; result: 'win' | 'lose' };
+
+/** 場地的哪一邊 */
+export type Edge = 'top' | 'right' | 'bottom' | 'left';
+
+export interface Director {
+  /** 最近一次算出來的壓力，0–100 */
+  pressure: number;
+  /** 上一次屍潮在第幾輪來（每間重算），0 = 還沒來過 */
+  lastHorde: number;
+  /** 預告中的屍潮會在第幾輪來，0 = 沒有預告 */
+  hordeAt: number;
+  /** 屍潮從哪一邊來 */
+  hordeEdge: Edge;
+  /** 停止生怪到第幾輪（含），0 = 沒停過 */
+  reliefUntil: number;
+}
 
 export interface Stats {
   kills: number;
@@ -170,6 +191,7 @@ export interface GameState {
   blasts: Blast[];
   /** 這一輪的尖叫要多引來幾隻殭屍 */
   screams: number;
+  director: Director;
   stats: Stats;
   result: 'win' | 'lose' | null;
   /** 這一步發生的事，給畫面和音效用。每一步開頭清空。 */

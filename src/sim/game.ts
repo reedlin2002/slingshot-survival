@@ -1,6 +1,6 @@
 import { CONFIG } from '../config.ts';
 import { emit } from './combat.ts';
-import { direct, openRoom } from './director.ts';
+import { direct, newDirector, openRoom } from './director.ts';
 import { enemiesAct, stepMove } from './enemies.ts';
 import { seedRng } from './rng.ts';
 import { launch, stepShot } from './shot.ts';
@@ -32,6 +32,7 @@ export function createGame(seed: number): GameState {
     shot: null,
     blasts: [],
     screams: 0,
+    director: newDirector(),
     stats: { kills: 0, bestCombo: 0, rescues: 0 },
     result: null,
     events: [],

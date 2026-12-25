@@ -17,6 +17,10 @@ export type Obstacle =
 export interface RoomConfig {
   /** 撐過幾輪門才會開 */
   doorAfter: number;
+  /** 特殊殭屍（鉤手、爆裂者）同時最多幾隻 */
+  maxSpecials: number;
+  /** 巨漢在第幾輪登場 */
+  giantRound?: number;
   /** 障礙物。厚度別超過 26，不然站在上面的殭屍會打不到 */
   obstacles: Obstacle[];
 }
@@ -114,17 +118,27 @@ export const CONFIG = {
     maxEnemies: 34,
     /** 平時每輪平均生幾隻：base + perRoom × 第幾間，門開後每輪再累加 perDoorRound */
     trickle: { base: 0.1, perRoom: 0.2, perDoorRound: 0.7 },
+    /** 壓力 = 平均失血 × hpLoss + 被抓 × grabbed + 倒地 × down + 離人 nearRange 內的敵人數 × near */
+    pressure: { hpLoss: 0.5, grabbed: 20, down: 25, near: 3, nearRange: 90, max: 100 },
+    /** 屍潮：壓力低於 below、距上次至少 every 輪，來 size + perRoom × 第幾間 隻，前一輪先預告 */
+    horde: { below: 50, every: 4, size: 5, perRoom: 1 },
+    /** 壓力到 at 就停止生怪 rounds 輪，之後至少隔 gap 輪才能再停；每間第一次停，血最少的人補 heal */
+    relief: { at: 60, rounds: 2, gap: 4, heal: 30 },
+    /** 每 every 輪補一隻特殊殭屍，grapplerChance 的機率是鉤手，其餘是爆裂者 */
+    special: { every: 3, grapplerChance: 0.62 },
   },
 
   /** 第 1–5 間 */
   rooms: [
-    { doorAfter: 7, obstacles: [] },
+    { doorAfter: 7, maxSpecials: 1, obstacles: [] },
     {
       doorAfter: 8,
+      maxSpecials: 1,
       obstacles: [{ look: 'barrier', shape: 'rect', x: 180, y: 300, w: 130, h: 18 }],
     },
     {
       doorAfter: 8,
+      maxSpecials: 2,
       obstacles: [
         { look: 'scooter', shape: 'rect', x: 104, y: 236, w: 20, h: 84 },
         { look: 'sign', shape: 'rect', x: 248, y: 356, w: 100, h: 18 },
@@ -132,12 +146,13 @@ export const CONFIG = {
     },
     {
       doorAfter: 9,
+      maxSpecials: 2,
       obstacles: [
         { look: 'lamp', shape: 'circle', x: 180, y: 200, r: 13 },
         { look: 'bench', shape: 'rect', x: 92, y: 340, w: 18, h: 96 },
       ],
     },
-    { doorAfter: 10, obstacles: [] },
+    { doorAfter: 10, maxSpecials: 2, giantRound: 4, obstacles: [] },
   ] as RoomConfig[],
 
   /** 每個階段演多久（秒）。只影響節奏，不影響勝負。 */
