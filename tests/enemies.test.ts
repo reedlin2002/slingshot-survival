@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/config.ts';
 import { applyInput, step } from '../src/sim/game.ts';
 import type { GameEvent, GameState } from '../src/sim/types.ts';
-import { addEnemy, angleTo, arena, heroR, place, runToInput, shoot, tuck, UP } from './helpers.ts';
+import { addEnemy, angleTo, arena, fire, heroR, place, runToInput, shoot, tuck, UP } from './helpers.ts';
 
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -91,10 +91,8 @@ describe('鉤手', () => {
     expect(log.some((e) => e.t === 'grab')).toBe(false);
     expect(g.timer).toBe(1);
     const nearest = s.heroes.reduce((a, b) => (dist(a, g) <= dist(b, g) ? a : b));
-    s.turn = nearest.id === 1 ? 2 : 1;
-    s.phase = 'aim';
-    // 往角落輕輕帶開，不影響誰最近
-    applyInput(s, { who: s.turn, angle: Math.PI / 2 });
+    // 讓不是最近的那個人發射，不影響誰最近
+    fire(s, nearest.id === 1 ? 2 : 1, Math.PI / 2);
     log = [];
     while (s.phase !== 'act') {
       step(s);

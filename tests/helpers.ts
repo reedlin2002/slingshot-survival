@@ -53,12 +53,17 @@ export function runToInput(s: GameState): GameEvent[] {
   return log;
 }
 
-/** 發射並只走完這一發，回傳成績與事件 */
-export function shoot(s: GameState, who: number, angle: number): { shot: Shot; log: GameEvent[] } {
+/** 不管現在輪到誰，直接讓 who 發射 */
+export function fire(s: GameState, who: number, angle: number): void {
   s.turn = who;
   s.phase = 'aim';
   s.events = [];
   if (!applyInput(s, { who, angle })) throw new Error('發射被拒絕');
+}
+
+/** 發射並只走完這一發，回傳成績與事件 */
+export function shoot(s: GameState, who: number, angle: number): { shot: Shot; log: GameEvent[] } {
+  fire(s, who, angle);
   const shot = s.shot!;
   const log = [...s.events];
   while (s.shot) {
