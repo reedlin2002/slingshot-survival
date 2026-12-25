@@ -3,12 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0b0c15" />
+    <meta name="theme-color" content="#0a0518" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>彈射求生</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0518'/%3E%3Cpath d='M13 29V21Q6 19 6 10V4h4v6q0 7 6 7t6-7V4h4v6q0 9-7 11v8z' fill='%23ff3f9e'/%3E%3Cpath d='M8 6q8 10 16 0' fill='none' stroke='%23ffe14d' stroke-width='2.5'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="/src/ui/style.css" />
   </head>
   <body>
-    <canvas id="stage"></canvas>
+    <main id="app">
+      <canvas id="stage"></canvas>
+      <div id="ui"></div>
+      <p id="boot">路燈暖機中…</p>
+    </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

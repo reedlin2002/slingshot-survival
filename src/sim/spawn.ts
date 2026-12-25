@@ -65,13 +65,15 @@ function blocksExit(p: Spot, r: number): boolean {
 
 /**
  * 從邊緣出現，離人至少 90。
- * 指定了哪一邊就先試那一邊；盡量不疊在別的敵人身上；真的沒位子才挑離人最遠的。
+ * 盡量不疊在別的敵人身上；真的沒位子才挑離人最遠的。
+ * 指定了哪一邊就只從那一邊來：擠滿了寧可疊著一起衝，預告才不會騙人。整條邊都有人守著才換邊。
  */
 export function edgeSpot(s: GameState, r: number, opts: { edge?: Edge; keepExitClear?: boolean } = {}): Spot {
   let spare: Spot | null = null;
   let farthest: Spot = { x: CONFIG.field.w / 2, y: r };
   let farGap = -1;
   for (let i = 0; i < 60; i++) {
+    if (opts.edge && i === 40 && spare) return spare;
     const p = onEdge(s, opts.edge && i < 40 ? opts.edge : randomEdge(s), r);
     if (opts.keepExitClear && blocksExit(p, r)) continue;
     const gap = gapToHeroes(s, p);

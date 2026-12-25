@@ -84,8 +84,9 @@ export function createBot(name: BotName, seed: number): Bot {
   /** 這一發想過幾次急轉、上次想的時候彈了幾下 */
   let looks = 0;
   let seen = 0;
-  /** 新手：打算彈幾下之後急轉，−1 = 這一發沒想到 */
+  /** 新手：打算在第幾次反彈後急轉，−1 = 沒想到要轉 */
   let plan = -1;
+  const planTurn = (from: number) => (random(rng) < BOTS.noviceTurns ? from + 1 + randomInt(rng, 3) : -1);
 
   const aim = (s: GameState, count: number) => {
     if (name === 'novice') {
@@ -101,7 +102,7 @@ export function createBot(name: BotName, seed: number): Bot {
       if (s.phase === 'pick') return { who: 0, angle: randomInt(rng, s.offer.length) };
       looks = 0;
       seen = 0;
-      plan = random(rng) < BOTS.noviceTurns ? 1 + randomInt(rng, 3) : -1;
+      plan = planTurn(0);
       return { who: s.turn, angle: name === 'random' ? random(rng) * TAU : aim(s, BOTS.angles).angle };
     },
     steer(s) {
@@ -111,7 +112,7 @@ export function createBot(name: BotName, seed: number): Bot {
       if (name === 'random') return random(rng) < STEP ? { who, angle: random(rng) * TAU } : null;
       if (name === 'novice') {
         if (plan < 0 || shot.bounces < plan) return null;
-        plan = -1;
+        plan = planTurn(shot.bounces);
         return { who, angle: aim(s, 0).angle };
       }
       // 剛彈了一下，或快停了，才停下來想

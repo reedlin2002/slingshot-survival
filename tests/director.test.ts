@@ -49,7 +49,8 @@ describe('壓力', () => {
 });
 
 describe('屍潮', () => {
-  it('前一輪先預告，下一輪來 5+n 隻，兩次至少隔 4 輪', () => {
+  it('前一輪先預告，下一輪來 size+n×perRoom 隻，兩次至少隔 4 輪', () => {
+    const { size, perRoom } = CONFIG.director.horde;
     for (let room = 1; room <= 5; room++) {
       const s = arena(room);
       const warns: number[] = [];
@@ -61,8 +62,8 @@ describe('屍潮', () => {
         const horde = log.find((e) => e.t === 'horde');
         if (horde) {
           hordes.push(r);
-          expect(horde.count).toBe(5 + room);
-          expect(spawned(log)).toBeGreaterThanOrEqual(5 + room);
+          expect(horde.count).toBe(size + perRoom * room);
+          expect(spawned(log)).toBeGreaterThanOrEqual(size + perRoom * room);
         }
       }
       expect(hordes).toEqual([4, 8, 12]);
@@ -93,7 +94,7 @@ describe('屍潮', () => {
       const onEdge = s.enemies.filter((e) =>
         edge === 'top' ? e.y === r : edge === 'bottom' ? e.y === 560 - r : edge === 'left' ? e.x === r : e.x === 360 - r,
       );
-      expect(onEdge.length).toBeGreaterThanOrEqual(6);
+      expect(onEdge.length).toBeGreaterThanOrEqual(CONFIG.director.horde.size + CONFIG.director.horde.perRoom);
     }
   });
 });
@@ -143,6 +144,8 @@ describe('停止生怪', () => {
 });
 
 describe('平時生怪', () => {
+  const { base, perRoom, perDoorRound } = CONFIG.director.trickle;
+
   /** 固定壓力在 50–60 之間：不會有屍潮也不會停，只剩平時的量 */
   function average(room: number, doorRounds: number): number {
     let total = 0;
@@ -160,15 +163,15 @@ describe('平時生怪', () => {
     return total / games;
   }
 
-  it('每輪平均 0.1+0.2n 隻', () => {
-    for (let room = 1; room <= 5; room++) expect(average(room, 0)).toBeCloseTo(0.1 + 0.2 * room, 1);
+  it('每輪平均 base+perRoom×n 隻', () => {
+    for (let room = 1; room <= 5; room++) expect(average(room, 0)).toBeCloseTo(base + perRoom * room, 1);
   });
 
-  it('門開後每輪再累加 0.7', () => {
-    for (const k of [1, 2, 5]) expect(average(1, k)).toBeCloseTo(0.3 + 0.7 * k, 1);
+  it('門開後每輪再累加 perDoorRound', () => {
+    for (const k of [1, 2, 5]) expect(average(1, k)).toBeCloseTo(base + perRoom + perDoorRound * k, 1);
   });
 
-  it('從邊緣出現、離人至少 90、場上最多 34 隻', () => {
+  it('從邊緣出現、離人至少 90、場上不超過上限', () => {
     for (let seed = 1; seed <= 60; seed++) {
       const s = createGame(seed);
       s.room = 5;
@@ -176,7 +179,7 @@ describe('平時生怪', () => {
       s.heroes.forEach((h, i) => place(s, h.id, 40 + ((seed * 37 + i * 83) % 280), 40 + ((seed * 53 + i * 131) % 480)));
       s.screams = 60;
       runRound(s, 1);
-      expect(s.enemies.length).toBe(34);
+      expect(s.enemies.length).toBe(CONFIG.director.maxEnemies);
       for (const e of s.enemies) {
         const atEdge = e.x === e.radius || e.x === 360 - e.radius || e.y === e.radius || e.y === 560 - e.radius;
         expect(atEdge).toBe(true);
@@ -187,7 +190,9 @@ describe('平時生怪', () => {
 });
 
 describe('特殊殭屍', () => {
-  it('每 3 輪補一隻，同時最多 1/1/2/2/2 隻', () => {
+  const { every, grapplerChance } = CONFIG.director.special;
+
+  it('每 every 輪補一隻，同時最多 1/1/2/2/2 隻', () => {
     [1, 1, 2, 2, 2].forEach((max, i) => {
       const s = arena(i + 1);
       const at: number[] = [];
@@ -201,7 +206,7 @@ describe('特殊殭屍', () => {
         const alive = s.enemies.filter((e) => e.kind === 'grappler' || e.kind === 'burster').length;
         expect(alive).toBeLessThanOrEqual(max);
       }
-      expect(at).toEqual(max === 1 ? [3] : [3, 6]);
+      expect(at).toEqual(max === 1 ? [every] : [every, every * 2]);
     });
   });
 
@@ -213,14 +218,14 @@ describe('特殊殭屍', () => {
       s.rng = seedRng(i + 1);
       s.enemies = [];
       s.director.lastHorde = 999;
-      runRound(s, 3);
+      runRound(s, every);
       const e = s.enemies.find((v) => v.kind !== 'zombie')!;
       if (e.kind !== 'grappler') continue;
       grapplers++;
       const overDoor = e.y < 66 && Math.abs(e.x - 180) < 45 + 33;
       expect(overDoor).toBe(false);
     }
-    expect(grapplers / n).toBeCloseTo(0.62, 1);
+    expect(grapplers / n).toBeCloseTo(grapplerChance, 1);
   });
 
   it('巨漢只在第 5 間第 4 輪登場', () => {

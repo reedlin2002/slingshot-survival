@@ -9,12 +9,13 @@ function count(log: GameEvent[], t: GameEvent['t']): number {
 }
 
 describe('開場', () => {
-  it('四個人滿血站在下緣，殭屍 4+n 隻', () => {
+  it('四個人滿血站在下緣，殭屍的數量和血照 config', () => {
+    const { opening, openingPerRoom, hp, hpPerRoom } = CONFIG.enemies.zombie;
     const s = createGame(1);
     expect(s.heroes.map((h) => h.hp)).toEqual([100, 100, 100, 100]);
     expect(s.heroes.every((h) => h.status === 'ready' && h.y > CONFIG.field.h - 60)).toBe(true);
-    expect(s.enemies.length).toBe(5);
-    expect(s.enemies.every((e) => e.kind === 'zombie' && e.hp === 20)).toBe(true);
+    expect(s.enemies.length).toBe(opening + openingPerRoom);
+    expect(s.enemies.every((e) => e.kind === 'zombie' && e.hp === hp + hpPerRoom)).toBe(true);
     expect(s.phase).toBe('aim');
     expect(s.turn).toBe(0);
   });
@@ -124,7 +125,8 @@ describe('輪流', () => {
 });
 
 describe('殭屍', () => {
-  it('每輪走 45，碰到人打 3', () => {
+  it('每輪走 45，碰到人咬一口', () => {
+    const { bite } = CONFIG.enemies.zombie;
     const s = arena();
     tuck(s, 0);
     place(s, 0, 180, 532);
@@ -138,8 +140,8 @@ describe('殭屍', () => {
     addEnemy(t, 'zombie', 288, 470, 1e9);
     applyInput(t, { who: 0, angle: Math.PI });
     const log = runToInput(t);
-    expect(log.filter((e) => e.t === 'hurt')).toEqual([{ t: 'hurt', who: 3, damage: 3, source: 'bite' }]);
-    expect(t.heroes[3]!.hp).toBe(97);
+    expect(log.filter((e) => e.t === 'hurt')).toEqual([{ t: 'hurt', who: 3, damage: bite, source: 'bite' }]);
+    expect(t.heroes[3]!.hp).toBe(100 - bite);
   });
 });
 

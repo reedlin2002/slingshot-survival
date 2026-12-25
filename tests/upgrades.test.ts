@@ -135,9 +135,10 @@ describe('十種強化', () => {
   });
 
   it('受傷 −20%，疊兩張是 0.8×0.8', () => {
+    const { bite } = CONFIG.enemies.zombie;
     for (const [level, want] of [
-      [1, 2.4],
-      [2, 1.92],
+      [1, bite * 0.8],
+      [2, bite * 0.8 * 0.8],
     ] as const) {
       const s = duel('armor', level);
       addEnemy(s, 'zombie', s.heroes[3]!.x, s.heroes[3]!.y - 40, 1e6);

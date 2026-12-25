@@ -19,14 +19,17 @@ function grabbed(): GameState {
 }
 
 describe('敵人的血量', () => {
-  it('殭屍 19+n、爆裂者 30、鉤手 185+15n、巨漢 250', () => {
+  it('殭屍和鉤手一間比一間硬，爆裂者和巨漢固定', () => {
+    const { zombie, burster, grappler, giant } = CONFIG.enemies;
     for (let room = 1; room <= 5; room++) {
       const s = arena(room);
-      expect(addEnemy(s, 'zombie', 50, 50).hp).toBe(19 + room);
-      expect(addEnemy(s, 'burster', 50, 50).hp).toBe(30);
-      expect(addEnemy(s, 'grappler', 50, 50).hp).toBe(185 + 15 * room);
-      expect(addEnemy(s, 'giant', 50, 50).hp).toBe(250);
+      expect(addEnemy(s, 'zombie', 50, 50).hp).toBe(zombie.hp + zombie.hpPerRoom * room);
+      expect(addEnemy(s, 'burster', 50, 50).hp).toBe(burster.hp);
+      expect(addEnemy(s, 'grappler', 50, 50).hp).toBe(grappler.hp + grappler.hpPerRoom * room);
+      expect(addEnemy(s, 'giant', 50, 50).hp).toBe(giant.hp);
     }
+    expect(zombie.hpPerRoom).toBeGreaterThan(0);
+    expect(grappler.hpPerRoom).toBeGreaterThan(0);
   });
 });
 
@@ -67,13 +70,13 @@ describe('爆裂者', () => {
     runToInput(s);
     expect(b.y).toBeCloseTo(335, 0);
     s.enemies = [];
-    addEnemy(s, 'burster', 288, 470);
+    const close = addEnemy(s, 'burster', 288, 470);
     s.turn = 1;
     applyInput(s, { who: 1, angle: UP });
     const log = runToInput(s);
     expect(log.filter((e) => e.t === 'blast').length).toBe(1);
     expect(s.heroes[3]!.hp).toBe(88);
-    expect(s.enemies.length).toBe(0);
+    expect(s.enemies).not.toContain(close);
     // 自爆不是我方打死的
     expect(s.stats.kills).toBe(0);
   });
@@ -115,7 +118,8 @@ describe('鉤手', () => {
     expect(s.heroes.every((h) => h.status === 'ready')).toBe(true);
   });
 
-  it('被抓的人每輪扣 15 血，並尖叫多引來 4 隻殭屍', () => {
+  it('被抓的人每輪扣血，並尖叫多引來一群殭屍', () => {
+    const { drain, scream } = CONFIG.enemies.grappler;
     const s = grabbed();
     applyInput(s, { who: 0, angle: 0 });
     const log: GameEvent[] = [];
@@ -123,10 +127,10 @@ describe('鉤手', () => {
       step(s);
       log.push(...s.events);
     }
-    expect(s.heroes[1]!.hp).toBe(85);
-    expect(log.filter((e) => e.t === 'hurt')).toEqual([{ t: 'hurt', who: 1, damage: 15, source: 'drain' }]);
+    expect(s.heroes[1]!.hp).toBe(100 - drain);
+    expect(log.filter((e) => e.t === 'hurt')).toEqual([{ t: 'hurt', who: 1, damage: drain, source: 'drain' }]);
     expect(log.filter((e) => e.t === 'scream').length).toBe(1);
-    expect(log.filter((e) => e.t === 'spawn' && e.kind === 'zombie').length).toBeGreaterThanOrEqual(4);
+    expect(log.filter((e) => e.t === 'spawn' && e.kind === 'zombie').length).toBeGreaterThanOrEqual(scream);
   });
 
   it('輪到被抓的人：不能發射，但殭屍照樣行動、照樣扣血', () => {
@@ -141,7 +145,7 @@ describe('鉤手', () => {
     const log = runToInput(s);
     expect(log.some((e) => e.t === 'launch')).toBe(false);
     expect(dist(z, before)).toBeCloseTo(45, 6);
-    expect(s.heroes[1]!.hp).toBe(before.hp - 15);
+    expect(s.heroes[1]!.hp).toBe(before.hp - CONFIG.enemies.grappler.drain);
     expect(s.round).toBe(before.round + 1);
     expect(s.turn).toBe(2);
   });

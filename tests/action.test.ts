@@ -21,7 +21,7 @@ function finishShot(s: GameState): GameEvent[] {
 }
 
 describe('急轉', () => {
-  it('飛行中再給一個角度就當場改方向，速度補回初速的 90%', () => {
+  it('飛行中再給一個角度就當場改方向，速度補回初速的幾成', () => {
     const s = arena();
     tuck(s, 0);
     place(s, 0, 180, 500);
@@ -31,7 +31,7 @@ describe('急轉', () => {
     expect(applyInput(s, { who: 0, angle: RIGHT })).toBe(true);
     expect(s.shot).toMatchObject({ ...at, turns: 0, turned: 1 });
     expect(s.shot!.dx).toBeCloseTo(1, 12);
-    expect(s.shot!.speed).toBeCloseTo(900, 9);
+    expect(s.shot!.speed).toBeCloseTo(CONFIG.heroes.boxer.speed * CONFIG.turn.speed, 9);
   });
 
   it('還很快的時候急轉不會變慢', () => {
@@ -43,7 +43,8 @@ describe('急轉', () => {
     expect(s.shot!.speed).toBe(speed);
   });
 
-  it('一般人一次、快遞員兩次；同一發每殺 3 隻多一次，最多存 3 次', () => {
+  it('一般人一次、快遞員兩次；同一發每殺幾隻多一次，最多存 3 次', () => {
+    const { killsPer } = CONFIG.turn;
     const start = [0, 1, 2, 3].map((who) => {
       const s = arena();
       fire(s, who, UP);
@@ -57,6 +58,14 @@ describe('急轉', () => {
     for (let i = 0; i < 12; i++) addEnemy(s, 'zombie', 180, 480 - i * 35, 1);
     const { shot, log } = shoot(s, 0, UP);
     expect(shot.kills).toBe(12);
+    // 剛好在第 killsPer、2×killsPer 隻的時候各多一次（事件是先給急轉、再報這一隻死了），之後存滿就不再多
+    const seen: number[] = [];
+    let kills = 0;
+    for (const e of log) {
+      if (e.t === 'kill') kills++;
+      if (e.t === 'charge') seen.push(kills + 1);
+    }
+    expect(seen).toEqual([killsPer, killsPer * 2]);
     expect(log.filter((e) => e.t === 'charge').map((e) => e.turns)).toEqual([2, 3]);
     expect(shot.turns).toBe(CONFIG.turn.max);
   });
@@ -314,14 +323,15 @@ describe('預告', () => {
     const snapshot = JSON.stringify(s);
     const seen = forecast(s);
     expect(JSON.stringify(s)).toBe(snapshot);
-    expect(seen.hurts).toEqual([0, 0, 0, 6]);
+    const { bite } = CONFIG.enemies.zombie;
+    expect(seen.hurts).toEqual([0, 0, 0, bite * 2]);
     expect(seen.attackers.length).toBe(2);
     // 橫著飛，不碰到任何人
     fire(s, 0, RIGHT);
     const hurt = runToInput(s).filter((e) => e.t === 'hurt');
     expect(hurt.map((e) => [e.who, e.damage])).toEqual([
-      [3, 3],
-      [3, 3],
+      [3, bite],
+      [3, bite],
     ]);
   });
 

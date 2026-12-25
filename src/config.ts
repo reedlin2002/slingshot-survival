@@ -97,10 +97,10 @@ export const CONFIG = {
     /** 每一發一開始有幾次 */
     start: 1,
     /** 同一發每殺幾隻多一次，最多存幾次 */
-    killsPer: 3,
+    killsPer: 4,
     max: 3,
     /** 急轉後的速度至少是初速的幾倍 */
-    speed: 0.9,
+    speed: 0.65,
     /** 每個角色急轉時的效果 */
     moves: {
       /** 拳擊手：震開身邊的敵人，急轉後第一下傷害加倍 */
@@ -149,7 +149,7 @@ export const CONFIG = {
   enemies: {
     /** 離人多近算碰到（邊緣到邊緣） */
     touch: 1.5,
-    zombie: { radius: 13, hp: 19, hpPerRoom: 1, move: 45, pushable: 1, bite: 3, opening: 4, openingPerRoom: 1 },
+    zombie: { radius: 13, hp: 16, hpPerRoom: 7, move: 45, pushable: 1, bite: 5, opening: 6, openingPerRoom: 2 },
     burster: {
       radius: 17,
       hp: 30,
@@ -160,8 +160,8 @@ export const CONFIG = {
     },
     grappler: {
       radius: 17,
-      hp: 185,
-      hpPerRoom: 15,
+      hp: 520,
+      hpPerRoom: 120,
       move: 0,
       pushable: 0,
       /** 抓得到多遠 */
@@ -170,8 +170,8 @@ export const CONFIG = {
       firstGrab: 2,
       regrab: 3,
       /** 被抓的人每輪扣幾滴血、尖叫多引來幾隻殭屍 */
-      drain: 15,
-      scream: 4,
+      drain: 30,
+      scream: 8,
     },
     giant: {
       radius: 34,
@@ -190,17 +190,17 @@ export const CONFIG = {
     /** 開場的殭屍站在場地上面多少範圍內（0–1） */
     openingDepth: 0.55,
     /** 場上最多幾隻 */
-    maxEnemies: 34,
+    maxEnemies: 40,
     /** 平時每輪平均生幾隻：base + perRoom × 第幾間，門開後每輪再累加 perDoorRound */
-    trickle: { base: 0.1, perRoom: 0.2, perDoorRound: 0.7 },
+    trickle: { base: 0.5, perRoom: 0.4, perDoorRound: 2.2 },
     /** 壓力 = 平均失血 × hpLoss + 被抓 × grabbed + 倒地 × down + 離人 nearRange 內的敵人數 × near */
     pressure: { hpLoss: 0.5, grabbed: 20, down: 25, near: 3, nearRange: 90, max: 100 },
     /** 屍潮：壓力低於 below、距上次至少 every 輪，來 size + perRoom × 第幾間 隻，前一輪先預告 */
-    horde: { below: 50, every: 4, size: 5, perRoom: 1 },
+    horde: { below: 50, every: 4, size: 7, perRoom: 2 },
     /** 壓力到 at 就停止生怪 rounds 輪，之後至少隔 gap 輪才能再停；每間第一次停，血最少的人補 heal */
     relief: { at: 60, rounds: 2, gap: 4, heal: 30 },
     /** 每 every 輪補一隻特殊殭屍，grapplerChance 的機率是鉤手，其餘是爆裂者 */
-    special: { every: 3, grapplerChance: 0.62 },
+    special: { every: 2, grapplerChance: 0.62 },
   },
 
   /** 每過一間，從下面抽幾張不同的來選。都可以重複拿，效果疊加。 */
@@ -315,8 +315,8 @@ export const BOTS = {
   noviceWobble: 3,
   /** 急轉：每次看幾個角度，要比「不轉」多幾分才轉，一發最多想幾次 */
   turn: { angles: 24, margin: 6, looks: 6 },
-  /** 新手有幾成機會想到要急轉 */
-  noviceTurns: 0.5,
+  /** 新手每次有幾成機會想到還能急轉 */
+  noviceTurns: 0.8,
   /** 評分：這一發試射完的成績 × 權重 */
   score: {
     damage: 0.6,
@@ -335,18 +335,22 @@ export const BOTS = {
 };
 
 export const FEEL = {
-  /** 拖不到這個距離（螢幕 px）就取消 */
+  /** 拖不到這個距離（螢幕 px）就取消；拖到 dragFull 看起來就是拉滿（力道固定，不影響初速） */
   dragMin: 24,
+  dragFull: 120,
 
   /** 命中停格（毫秒） */
   hitStop: { hit: 40, kill: 50, heavy: 60 },
 
-  /** 螢幕晃動：強度（場地單位）與衰減時間（毫秒） */
-  shake: { hit: 2.2, kill: 3.6, heavy: 8, wall: 0.8, decay: 220 },
+  /** 飛行中按住：時間放慢到幾倍、最多撐多久（毫秒） */
+  bullet: { rate: 0.03, ms: 2800 },
 
-  /** 拖尾保留多久（毫秒） */
-  trail: 260,
+  /** 救到人、最後一擊：時間放慢到幾倍、多久（毫秒） */
+  slowmo: { rate: 0.2, ms: 620 },
 
-  /** 傷害數字停留多久（毫秒） */
-  number: 700,
+  /** ?autoplay=1 的倍速，和三選一停多久給人看（毫秒） */
+  autoplay: { speed: 6, pickMs: 900 },
+
+  /** 一幀超過幾毫秒就降解析度 */
+  slowFrame: 24,
 };

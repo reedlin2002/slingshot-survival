@@ -9,6 +9,10 @@ const STEP_MS = 1000 / CONFIG.stepsPerSecond;
 export class Clock {
   /** 整體倍速，autoplay 用 */
   speed = 1;
+  /** 子彈時間：1 = 正常，越小越慢。每一幀由外面決定。 */
+  bullet = 1;
+  /** 整個停住，截圖用 */
+  paused = false;
 
   private freezeMs = 0;
   private slowMs = 0;
@@ -39,6 +43,7 @@ export class Clock {
 
   /** 推進 dt 毫秒真實時間，該走一步就呼叫 step。回傳特效該前進多少毫秒。 */
   advance(dt: number, step: () => void): number {
+    if (this.paused) return 0;
     let left = dt;
     let fx = 0;
     while (left > 1e-6) {
@@ -49,12 +54,13 @@ export class Clock {
         continue;
       }
       const slow = this.slowMs > 0;
-      const rate = (slow ? this.slowRate : 1) * this.speed;
+      const show = (slow ? this.slowRate : 1) * this.bullet;
+      const rate = show * this.speed;
       let used = Math.min(left, (STEP_MS - this.acc) / rate);
       if (slow) used = Math.min(used, this.slowMs);
       this.acc += used * rate;
       left -= used;
-      fx += used * (slow ? this.slowRate : 1);
+      fx += used * show;
       if (slow) this.slowMs = Math.max(0, this.slowMs - used);
       if (this.acc >= STEP_MS - 1e-6) {
         this.acc = 0;
@@ -70,5 +76,6 @@ export class Clock {
     this.freezeMs = 0;
     this.slowMs = 0;
     this.acc = 0;
+    this.bullet = 1;
   }
 }
